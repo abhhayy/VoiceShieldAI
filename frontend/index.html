@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SVARA – Secure Voice Authentication & Risk Analysis</title>
+<style>
+  /* --------------------------------------------------------------
+     LIGHT PROFESSIONAL THEME – unchanged visual language
+     -------------------------------------------------------------- */
+  :root{
+    --bg:#f8fafc; --card:#ffffff; --border:#e2e8f0; --border-strong:#cbd5e1;
+    --text:#1e293b; --muted:#94a3b8; --accent:#2563eb; --accent-h:#1d4ed8;
+    --ok:#059669; --ok-bg:#ecfdf5; --ok-bd:#a7f3d0;
+    --warn:#d97706; --warn-bg:#fffbeb; --warn-bd:#fde68a;
+    --danger:#dc2626; --danger-bg:#fef2f2; --danger-bd:#fecaca;
+    --radius:6px; --shadow:0 1px 3px rgba(0,0,0,.08);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font:14px/1.5 system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+       background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .page{max-width:1200px;margin:0 auto;padding:1.25rem;width:100%}
+  /* top nav */
+  .topnav{display:flex;align-items:center;gap:1rem;padding:0.75rem 0;border-bottom:1px solid var(--border);margin-bottom:1.5rem}
+  .brand{display:flex;align-items:center;gap:0.5rem;font-weight:700;font-size:1.25rem;color:var(--text)}
+  .brand svg{width:28px;height:28px;color:var(--accent)}
+  .navlinks{display:flex;gap:0.5rem;margin-left:auto}
+  .navlinks button{background:none;border:none;color:var(--muted);font:inherit;padding:0.4rem 0.8rem;border-radius:var(--radius);cursor:pointer}
+  .navlinks button.active,.navlinks button:hover{color:var(--accent);background:rgba(37,99,235,.08)}
+  /* cards */
+  .grid{display:grid;gap:1rem}
+  @media(min-width:900px){ .grid-2{grid-template-columns:1fr 1fr} .grid-4{grid-template-columns:repeat(4,1fr)} }
+  @media(max-width:899px){ .grid-2,.grid-4{grid-template-columns:1fr} }
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1rem;box-shadow:var(--shadow)}
+  .card-title{font-size:0.85rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:.75rem;display:flex;align-items:center;gap:.4rem}
+  .card-title svg{width:16px;height:16px;color:var(--accent)}
+  /* upload zone */
+  .upload-zone{border:1px dashed var(--border);border-radius:var(--radius);padding:1.5rem;text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
+  .upload-zone:hover,.upload-zone.dragover{border-color:var(--accent);background:rgba(37,99,235,.05)}
+  .upload-zone input{display:none}
+  .upload-icon{width:32px;height:32px;margin:0 auto .5rem;color:var(--muted)}
+  .upload-text{font-weight:500;font-size:.95rem}
+  .upload-hint{color:var(--muted);font-size:.75rem;margin-top:.25rem}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;padding:.55rem 1rem;border:none;border-radius:var(--radius);font-size:.85rem;font-weight:500;cursor:pointer;transition:background .15s}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn-primary{background:var(--accent);color:#fff;width:100%}
+  .btn-primary:hover:not(:disabled){background:var(--accent-h)}
+  .btn-secondary{background:var(--bg);color:var(--text);border:1px solid var(--border)}
+  .btn-secondary:hover:not(:disabled){border-color:var(--border-strong)}
+  .btn-danger{background:var(--danger);color:#fff}
+  .btn-danger:hover:not(:disabled){background:#b91c1c}
+  /* test cards */
+  .test-grid{display:grid;gap:.75rem}
+  @media(min-width:600px){.test-grid{grid-template-columns:repeat(2,1fr)}}
+  @media(min-width:1000px){.test-grid{grid-template-columns:repeat(4,1fr)}}
+  .test-card{padding:.875rem;display:flex;flex-direction:column}
+  .test-header{display:flex;align-items:flex-start;gap:.5rem;margin-bottom:.5rem}
+  .test-icon{width:20px;height:20px;color:var(--muted);flex-shrink:0;margin-top:.1rem}
+  .test-name{font-weight:500;font-size:.85rem;line-height:1.3}
+  .test-desc{font-size:.75rem;color:var(--muted);margin-bottom:.5rem;line-height:1.4}
+  .test-status{display:flex;align-items:center;justify-content:space-between;font-size:.75rem}
+  .badge{padding:.15rem .5rem;border-radius:4px;font-size:.65rem;font-weight:600;text-transform:uppercase;letter-spacing:.02em}
+  .badge-pending{background:var(--bg);color:var(--muted);border:1px solid var(--border)}
+  .badge-pass{background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok-bd)}
+  .badge-warn{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn-bd)}
+  .badge-fail{background:var(--danger-bg);color:var(--danger);border:1px solid var(--danger-bd)}
+  .test-value{font-weight:600;color:var(--text);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.85rem}
+  /* overall risk */
+  .overall{text-align:center}
+  .overall-score{font-size:2.5rem;font-weight:700;line-height:1.1;margin-bottom:.25rem;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .overall-score.pending{color:var(--muted)} .overall-score.safe{color:var(--ok)} .overall-score.warn{color:var(--warn)} .overall-score.danger{color:var(--danger)}
+  .overall-label{color:var(--text-secondary);font-size:.8rem;margin-bottom:1rem;min-height:1.2rem}
+  .risk-bar{height:8px;background:var(--border);border-radius:4px;overflow:hidden;margin-bottom:.75rem}
+  .risk-fill{height:100%;border-radius:4px;transition:width .4s}
+  .risk-fill.safe{background:var(--ok)} .risk-fill.warn{background:var(--warn)} .risk-fill.danger{background:var(--danger)}
+  .risk-labels{display:flex;justify-content:space-between;font-size:.7rem;color:var(--muted);margin-bottom:1rem;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .verdict{display:inline-flex;align-items:center;gap:.5rem;padding:.5rem 1rem;border-radius:4px;font-weight:500;font-size:.85rem;border:1px solid transparent}
+  .verdict-safe{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd)}
+  .verdict-warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
+  .verdict-danger{background:var(--danger-bg);color:var(--danger);border-color:var(--danger-bd)}
+  /* enrolled list */
+  .enrolled-item{display:flex;justify-content:space-between;align-items:center;padding:.4rem .6rem;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:.3rem}
+  .enrolled-item button{padding:.25rem .5rem;font-size:.75rem}
+  /* status badges */
+  .status-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:.4rem}
+  .status-dot.online{background:var(--ok)} .status-dot.offline{background:var(--danger)} .status-dot.warn{background:var(--warn)}
+  /* footer */
+  footer{margin-top:2rem;text-align:center;color:var(--muted);font-size:.75rem}
+  /* loading / toast */
+  .loading{position:fixed;inset:0;background:rgba(255,255,255,.9);display:none;align-items:center;justify-content:center;z-index:50;flex-direction:column;gap:.75rem}
+  .loading.active{display:flex}
+  .spinner{width:36px;height:36px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .toast{position:fixed;bottom:1rem;right:1rem;padding:.75rem 1rem;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 4px 6px rgba(0,0,0,.07);display:none;z-index:60;color:var(--text);max-width:320px;font-size:.85rem}
+  .toast.active{display:block;animation:slideIn .2s ease}
+  .toast-error{border-left:3px solid var(--danger)}
+  @keyframes slideIn{from{opacity:0;transform:translateX(10px)}to{opacity:1;transform:translateX(0)}}
+  /* hidden sections */
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<div class="page">
+  <!-- TOP NAV -->
+  <nav class="topnav" role="navigation" aria-label="Main navigation">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></svg>
+      <span>SVARA</span>
+    </div>
+    <p style="color:var(--muted);font-size:.85rem;margin-left:.5rem;">Secure Voice Authentication & Risk Analysis</p>
+    <div class="navlinks">
+      <button id="nav-dashboard" class="active" onclick="showSection('dashboard')">Dashboard</button>
+      <button id="nav-analyze" onclick="showSection('analyze')">Analyze Voice</button>
+      <button id="nav-history" onclick="showSection('history')">Scan History</button>
+      <button id="nav-speaker" onclick="showSection('speaker')">Speaker Reference</button>
+      <button id="nav-status" onclick="showSection('status')">System Status</button>
+    </div>
+  </nav>
+
+  <!-- ==================== SECTIONS ==================== -->
+  <section id="section-dashboard" class="section">
+    <h2 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg> Dashboard</h2>
+    <div class="grid grid-4" id="dash-cards">
+      <article class="card"><div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg> Total Scans</div><div class="stat-value total" id="dash-total">0</div></article>
+      <article class="card"><div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg> Threats Detected</div><div class="stat-value ai" id="dash-threats">0</div></article>
+      <article class="card"><div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> High‑Risk</div><div class="stat-value danger" id="dash-high">0</div></article>
+      <article class="card"><div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg> Genuine</div><div class="stat-value ok" id="dash-genuine">0</div></article>
+    </div>
+
+    <div class="grid grid-2" style="margin-top:1rem">
+      <article class="card"><h3 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg> Security Engine Status</h3>
+      <div id="engine-status" style="display:flex;flex-direction:column;gap:.5rem;font-size:.9rem"></div></article>
+      <article class="card"><h3 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> Threat Overview</h3>
+      <div id="threat-overview" style="font-size:.9rem;color:var(--text-secondary)">No scan data available.</div></article>
+    </div>
+
+    <article class="card" style="margin-top:1rem">
+      <h3 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg> Recent Analyses</h3>
+      <div id="recent-table" style="font-size:.85rem;overflow:auto">No scan history available.</div>
+    </article>
+  </section>
+
+  <!-- --------------------------------------------------- -->
+  <section id="section-analyze" class="section hidden">
+    <div class="grid grid-2">
+      <article class="card">
+        <h2 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> Voice Input</h2>
+        <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)" role="button" tabindex="0" aria-label="Upload audio file">
+          <div class="upload-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
+          <div class="upload-text">Drag & drop or click to upload audio</div>
+          <div class="upload-hint">WAV, MP3, M4A, OGG, WEBM — Max 10 MB</div>
+          <input type="file" id="fileInput" accept="audio/*" onchange="handleFileSelect(event)" hidden>
+        </div>
+        <audio id="audioPlayer" class="audio-player" controls hidden></audio>
+        <button id="analyzeBtn" class="btn btn-primary" onclick="analyzeAudio()" disabled>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          Analyze Voice
+        </button>
+      </article>
+
+      <article class="card">
+        <h2 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg> Security Layers</h2>
+        <div class="test-grid" id="testGrid"></div>
+      </article>
+    </div>
+
+    <div class="grid grid-2" style="margin-top:1rem">
+      <article class="card overall">
+        <h2 class="card-title" style="justify-content:center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg> Overall Risk</h2>
+        <div class="overall-score pending" id="overallScore">—</div>
+        <div class="overall-label" id="overallLabel">Run an analysis to see the overall risk</div>
+        <div class="risk-bar"><div class="risk-fill" id="riskFill" style="width:0%"></div></div>
+        <div class="risk-labels"><span>0 % — Definitely Human</span><span>100 % — Likely Cloned</span></div>
+        <div class="verdict" id="verdict" hidden>—</div>
+      </article>
+      <article class="card"><h2 class="card-title" style="justify-content:center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> Summary</h2>
+        <div class="grid grid-4" style="gap:.75rem">
+          <div class="stat-card"><div class="stat-value total" id="statTotal">0</div><div class="stat-label">Total Tests</div></div>
+          <div class="stat-card"><div class="stat-value ai" id="statAIDetected">0</div><div class="stat-label">AI Detected</div></div>
+          <div class="stat-card"><div class="stat-value ok" id="statAuthentic">0</div><div class="stat-label">Authentic</div></div>
+        </div></article>
+    </div>
+  </section>
+
+  <!-- --------------------------------------------------- -->
+  <section id="section-history" class="section hidden">
+    <h2 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg> Scan History</h2>
+    <div style="overflow:auto" id="history-table">No scan history available.</div>
+  </section>
+
+  <!-- --------------------------------------------------- -->
+  <section id="section-speaker" class="section hidden">
+    <h2 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Speaker Reference</h2>
+    <div style="display:flex;gap:.5rem;margin-bottom:.75rem;flex-wrap:wrap">
+      <input type="text" id="enrollNameInput" placeholder="Reference name (e.g. Alice)" style="flex:1;min-width:180px;padding:.5rem;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);color:var(--text)">
+      <button id="enrollBtn" class="btn btn-secondary" onclick="enrollReference()" disabled>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        Enroll Reference Voice
+      </button>
+    </div>
+    <div id="enrolledList" style="font-size:.85rem;color:var(--text-secondary)">No enrolled voices.</div>
+    <hr style="margin:1rem 0;border-color:var(--border)">
+    <div id="speakerStatus" style="font-size:.9rem">
+      <span class="status-dot offline"></span><span id="speakerStatusText">No Reference</span>
+    </div>
+  </section>
+
+  <!-- --------------------------------------------------- -->
+  <section id="section-status" class="section hidden">
+    <h2 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg> System Status</h2>
+    <div id="system-status" style="display:flex;flex-direction:column;gap:.5rem;font-size:.95rem"></div>
+    <p style="margin-top:1rem;font-size:.75rem;color:var(--muted)">Audio is processed transiently. Voice recordings are not retained.</p>
+  </section>
+
+  <footer>Prototype for SIH 2026 — <a href="https://github.com" target="_blank" rel="noopener">SVARA</a> — Not for production use</footer>
+</div>
+
+<!-- loading / toast -->
+<div class="loading" id="loadingOverlay" role="status" aria-live="polite"><div class="spinner"></div><div style="font-size:.9rem;color:var(--text-secondary)">Analyzing voice characteristics…</div></div>
+<div class="toast" id="toast" role="alert" aria-live="assertive"></div>
+
+<script>
+/* --------------------------------------------------------------
+   CONFIG & STATE
+   -------------------------------------------------------------- */
+const API_BASE = 'http://localhost:8000';
+const TEST_DEFS = [
+  {id:'aiClone',name:'AI Clone Detection',desc:'Detects synthetic voice artifacts from cloning models.',icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>'},
+  {id:'speakerVer',name:'Speaker Verification',desc:'Compares embedding against enrolled speaker profile.',icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>'},
+  {id:'replayDet',name:'Replay / Spoof Detection',desc:'Experimental anti‑spoofing indicator.',icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>'},
+  {id:'authenticity',name:'Voice Authenticity',desc:'Overall naturalness and consistency scoring.',icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="20 6 9 17 4 12"/></svg>'}
+];
+let mediaRecorder=null,audioChunks=[],audioBlob=null,audioUrl=null;
+
+/* --------------------------------------------------------------
+   DOM REFERENCES
+   -------------------------------------------------------------- */
+const uploadZone=document.getElementById('uploadZone'),fileInput=document.getElementById('fileInput');
+const audioPlayer=document.getElementById('audioPlayer'),analyzeBtn=document.getElementById('analyzeBtn');
+const loading=document.getElementById('loadingOverlay'),toast=document.getElementById('toast');
+const testGrid=document.getElementById('testGrid');
+const overallScore=document.getElementById('overallScore'),overallLabel=document.getElementById('overallLabel');
+const riskFill=document.getElementById('riskFill'),verdictEl=document.getElementById('verdict');
+const statTotal=document.getElementById('statTotal'),statAIDetected=document.getElementById('statAIDetected'),statAuthentic=document.getElementById('statAuthentic');
+const enrollBtn=document.getElementById('enrollBtn'),enrollNameInput=document.getElementById('enrollNameInput');
+const enrolledList=document.getElementById('enrolledList'),speakerStatusText=document.getElementById('speakerStatusText');
+
+/* --------------------------------------------------------------
+   NAVIGATION
+   -------------------------------------------------------------- */
+function showSection(id){
+  document.querySelectorAll('.section').forEach(s=>s.classList.add('hidden'));
+  document.getElementById('section-'+id).classList.remove('hidden');
+  document.querySelectorAll('.navlinks button').forEach(b=>b.classList.remove('active'));
+  document.getElementById('nav-'+id).classList.add('active');
+  if(id==='speaker') fetchEnrolled();
+  if(id==='dashboard') loadDashboard();
+  if(id==='history') loadHistory();
+  if(id==='status') loadSystemStatus();
+}
+
+/* --------------------------------------------------------------
+   TEST CARD RENDER
+   -------------------------------------------------------------- */
+function renderTestCards(){
+  testGrid.innerHTML=TEST_DEFS.map(t=>`
+    <article class="card test-card" data-test="${t.id}">
+      <div class="test-header"><div class="test-icon">${t.icon}</div><div class="test-name">${t.name}</div></div>
+      <p class="test-desc">${t.desc}</p>
+      <div class="test-status"><span class="badge badge-pending" id="status-${t.id}">Pending</span><span class="test-value" id="value-${t.id}">—</span></div>
+    </article>`).join('');
+}
+renderTestCards();
+
+/* --------------------------------------------------------------
+   FILE HANDLING
+   -------------------------------------------------------------- */
+function handleDragOver(e){e.preventDefault();uploadZone.classList.add('dragover')}
+function handleDragLeave(e){e.preventDefault();uploadZone.classList.remove('dragover')}
+function handleDrop(e){e.preventDefault();uploadZone.classList.remove('dragover');if(e.dataTransfer.files.length)handleFile(e.dataTransfer.files[0])}
+function handleFileSelect(e){if(e.target.files.length)handleFile(e.target.files[0])}
+function handleFile(file){
+  if(!file.type.startsWith('audio/')){toastMsg('Please select an audio file.',true);return}
+  if(file.size>10*1024*1024){toastMsg('File too large. Max 10 MB.',true);return}
+  audioBlob=file;audioUrl=URL.createObjectURL(file);
+  audioPlayer.src=audioUrl;audioPlayer.hidden=false;
+  analyzeBtn.disabled=false;enrollBtn.disabled=false;
+  hideToast();resetResults();
+}
+
+/* --------------------------------------------------------------
+   ANALYZE
+   -------------------------------------------------------------- */
+async function analyzeAudio(){
+  if(!audioBlob){toastMsg('No audio to analyze. Upload a file first.',true);return}
+  loading.classList.add('active');analyzeBtn.disabled=true;hideToast();resetTestStatus();
+  const fd=new FormData();fd.append('file',audioBlob,'upload.webm');
+  try{
+    const r=await fetch(`${API_BASE}/analyze`,{method:'POST',body:fd});
+    const data=await r.json();if(!r.ok)throw new Error(data.detail||'Analysis failed');
+    showOverallResult(data);updateTestCards(data);updateSpeakerUI(data);
+  }catch(e){toastMsg(e.message,true)}finally{loading.classList.remove('active');analyzeBtn.disabled=false}
+}
+
+/* --------------------------------------------------------------
+   ENROLL / LIST / DELETE
+   -------------------------------------------------------------- */
+async function enrollReference(){
+  if(!audioBlob){toastMsg('No audio to enroll. Upload a file first.',true);return}
+  const name=enrollNameInput.value.trim()||'default';
+  enrollBtn.disabled=true;hideToast();
+  const fd=new FormData();fd.append('file',audioBlob,'reference.webm');fd.append('name',name);
+  try{
+    const r=await fetch(`${API_BASE}/enroll`,{method:'POST',body:fd});
+    const d=await r.json();if(!r.ok)throw new Error(d.detail||'Enrollment failed');
+    toastMsg(`Reference "${name}" enrolled.`,false);enrollNameInput.value='';fetchEnrolled();
+  }catch(e){toastMsg(e.message,true)}finally{enrollBtn.disabled=false}
+}
+async function fetchEnrolled(){
+  try{const r=await fetch(`${API_BASE}/enrolled`);const d=await r.json();updateEnrolledList(d.enrolled||[])}catch(e){console.error(e)}
+}
+function updateEnrolledList(names){
+  if(!names.length){enrolledList.innerHTML='<span style="color:var(--muted)">No enrolled voices.</span>';return}
+  enrolledList.innerHTML=names.map(n=>`
+    <div class="enrolled-item"><span>${n}</span><button class="btn btn-danger" onclick="deleteEnrolled('${n}')">Delete</button></div>`).join('');
+}
+async function deleteEnrolled(name){
+  if(!confirm(`Delete "${name}"?`))return;
+  try{const r=await fetch(`${API_BASE}/enrolled/${encodeURIComponent(name)}`,{method:'DELETE'});if(!r.ok)throw new Error('Delete failed');toastMsg(`Deleted "${name}".`,false);fetchEnrolled()}catch(e){toastMsg(e.message,true)}
+}
+
+/* --------------------------------------------------------------
+   RESULT RENDERING
+   -------------------------------------------------------------- */
+function showOverallResult(d){
+  const risk=d.risk||{},score=Math.round(risk.score||0),audio=d.audio_info||{};
+  overallScore.textContent=`${score}%`;overallLabel.textContent=`Duration: ${(audio.duration||0).toFixed(1)}s • SR: ${audio.sample_rate||16000}Hz`;
+  riskFill.style.width=`${score}%`;
+  if(score<30){overallScore.className='overall-score safe';riskFill.className='risk-fill safe';verdictEl.className='verdict verdict-safe';verdictEl.textContent='LOW RISK'}
+  else if(score<55){overallScore.className='overall-score warn';riskFill.className='risk-fill warn';verdictEl.className='verdict verdict-warn';verdictEl.textContent='MEDIUM RISK'}
+  else if(score<80){overallScore.className='overall-score danger';riskFill.className='risk-fill danger';verdictEl.className='verdict verdict-danger';verdictEl.textContent='HIGH RISK'}
+  else{overallScore.className='overall-score danger';riskFill.className='risk-fill danger';verdictEl.className='verdict verdict-danger';verdictEl.textContent='CRITICAL RISK'}
+  verdictEl.hidden=false;
+}
+function updateTestCards(d){
+  const df=d.deepfake||{},sp=d.speaker_verification||{},as=d.anti_spoof||{},rk=d.risk||{};
+  setCard('aiClone',{val:Math.round((df.fake_probability||0)*100)+'%',status:df.verdict==='FAKE'?'FAIL':'PASS',cls:df.verdict==='FAKE'?'badge-fail':'badge-pass'});
+  if(sp.reference_available){const s=sp.similarity||0;setCard('speakerVer',{val:(s*100).toFixed(1)+'%',status:sp.verified?'VERIFIED':'MISMATCH',cls:sp.verified?'badge-pass':'badge-fail'})}
+  else setCard('speakerVer',{val:'—',status:'NO REF',cls:'badge-pending'});
+  const spProb=as.spoof_probability||0;setCard('replayDet',{val:Math.round(spProb*100)+'%',status:spProb>=.5?'SPOOF':'CLEAN',cls:spProb>=.5?'badge-fail':'badge-pass'});
+  const auth=100-Math.round(rk.score||0);setCard('authenticity',{val:auth+'%',status:auth>=70?'AUTHENTIC':auth>=40?'QUESTIONABLE':'SUSPICIOUS',cls:auth>=70?'badge-pass':auth>=40?'badge-warn':'badge-fail'});
+  statTotal.textContent=TEST_DEFS.length;statAIDetected.textContent=(df.verdict==='FAKE'?1:0)+(spProb>=.5?1:0);statAuthentic.textContent=TEST_DEFS.length-statAIDetected.textContent;
+}
+function setCard(id,{val,status,cls}){const b=document.getElementById('status-'+id),v=document.getElementById('value-'+id);if(b){b.textContent=status;b.className='badge '+cls}if(v)v.textContent=val}
+function updateSpeakerUI(d){
+  const sp=d.speaker_verification||{};
+  if(sp.reference_available){speakerStatusText.textContent=`Reference: ${sp.matched_reference||'default'} • ${(sp.similarity*100).toFixed(1)}% ${sp.verified?'✓ Verified':'✗ Mismatch'}`;document.querySelector('#speakerStatus .status-dot').className='status-dot '+(sp.verified?'online':'danger')}
+  else{speakerStatusText.textContent='No Reference';document.querySelector('#speakerStatus .status-dot').className='status-dot offline'}
+}
+function resetResults(){overallScore.textContent='—';overallScore.className='overall-score pending';overallLabel.textContent='Run an analysis to see the overall risk';riskFill.style.width='0%';riskFill.className='risk-fill';verdictEl.hidden=true;verdictEl.textContent='';verdictEl.className='verdict';statTotal.textContent=statAIDetected.textContent=statAuthentic.textContent='0';TEST_DEFS.forEach(t=>{const b=document.getElementById('status-'+t.id),v=document.getElementById('value-'+t.id);if(b){b.textContent='Pending';b.className='badge badge-pending'}if(v)v.textContent='—'})}
+function resetTestStatus(){resetResults()}
+
+/* --------------------------------------------------------------
+   DASHBOARD / HISTORY / STATUS LOADERS (stubs – DB added later)
+   -------------------------------------------------------------- */
+async function loadDashboard(){
+  try{
+    const r = await fetch(`${API_BASE}/stats`);
+    const d = await r.json();
+    document.getElementById('dash-total').textContent      = d.total;
+    document.getElementById('dash-threats').textContent    = d.threats;
+    document.getElementById('dash-high').textContent       = d.high_risk;
+    document.getElementById('dash-genuine').textContent    = d.genuine;
+  }catch{/* ignore – UI stays at zeros */}
+}
+
+async function loadHistory(){
+  const box = document.getElementById('history-table');
+  try{
+    const r = await fetch(`${API_BASE}/history?limit=20`);
+    const d = await r.json();
+    if(!d.items.length){ box.textContent = 'No scan history available.'; return; }
+    box.innerHTML = `
+      <table style="width:100%;border-collapse:collapse;font-size:.85rem">
+        <thead><tr style="text-align:left;border-bottom:1px solid var(--border)">
+          <th style="padding:.4rem">Date</th><th style="padding:.4rem">File</th>
+          <th style="padding:.4rem">Verdict</th><th style="padding:.4rem">Risk</th>
+          <th style="padding:.4rem">Level</th><th style="padding:.4rem">Speaker</th>
+        </tr></thead>
+        <tbody>
+        ${d.items.map(s=>`
+          <tr style="border-bottom:1px solid var(--border)">
+            <td style="padding:.4rem">${new Date(s.created_at).toLocaleString()}</td>
+            <td style="padding:.4rem">${s.filename}</td>
+            <td style="padding:.4rem">${s.deepfake_verdict}</td>
+            <td style="padding:.4rem">${s.risk_score.toFixed(1)}</td>
+            <td style="padding:.4rem">${s.risk_level}</td>
+            <td style="padding:.4rem">${s.speaker_verified?'✓ Verified':'✗ Mismatch'}</td>
+          </tr>`).join('')}
+        </tbody></table>`;
+  }catch{ box.textContent='Unable to load history.'; }
+}
+
+/* The existing `loadSystemStatus` already works – it calls /health. */
+async function loadSystemStatus(){
+  const box=document.getElementById('system-status');
+  try{
+    const r=await fetch(`${API_BASE}/health`);
+    const d=await r.json();
+    box.innerHTML=`
+      <div><span class="status-dot ${d.models.deepfake_detector?'online':'offline'}"></span>Backend</div>
+      <div><span class="status-dot ${d.models.deepfake_detector?'online':'offline'}"></span>Deepfake Detection</div>
+      <div><span class="status-dot ${d.models.speaker_verifier?'online':'offline'}"></span>Speaker Verification</div>
+      <div><span class="status-dot ${d.models.anti_spoof?'online':'offline'}"></span>Anti‑Spoof (AASIST)</div>
+      <div><span class="status-dot online"></span>Risk Engine</div>
+      <div><span class="status-dot ${d.models.db?'online':'offline'}"></span>Database</div>`;
+  }catch{
+    box.textContent='Unable to reach backend.';
+  }
+}
+/* --------------------------------------------------------------
+   TOAST
+   -------------------------------------------------------------- */
+function toastMsg(msg,err){toast.textContent=msg;toast.className='toast active'+(err?' toast-error':'');setTimeout(()=>toast.classList.remove('active'),5000)}
+function hideToast(){toast.classList.remove('active')}
+
+/* --------------------------------------------------------------
+   INIT
+   -------------------------------------------------------------- */
+fetchEnrolled();showSection('analyze'); // default landing page
+</script>
+</body>
+</html>

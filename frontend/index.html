@@ -655,34 +655,62 @@ function hideToast(){toast.classList.remove('active')}
    ADMIN AUTH
    -------------------------------------------------------------- */
 async function adminLogin(){
+
   const username = document.getElementById('loginUsername').value;
   const password = document.getElementById('loginPassword').value;
   const errEl = document.getElementById('loginError');
+
   errEl.style.display='none';
+
   try{
+
     const res = await fetch(`${API_BASE}/admin/login`,{
       method:'POST',
       headers:{'Content-Type':'application/json'},
+      credentials:'include',
       body: JSON.stringify({username,password})
     });
+
     if(!res.ok){
-      const err = await res.json();
+
+      let err;
+      try{
+        err = await res.json();
+      }catch{
+        err = {detail:'Login failed'};
+      }
+
       throw new Error(err.detail || 'Login failed');
     }
+
     isAdminAuthenticated = true;
+
     document.getElementById('section-login').classList.add('hidden');
+
     showSection('admin');
+
   }catch(e){
+
+    console.error('Admin login failed:', e);
+
     errEl.textContent = e.message;
     errEl.style.display='block';
+
   }
 }
 async function adminLogout(){
+
   try{
-    await fetch(`${API_BASE}/admin/logout`,{method:'POST'});
+
+    await fetch(`${API_BASE}/admin/logout`,{
+      method:'POST',
+      credentials:'include'
+    });
+
   }catch(e){}
+
   isAdminAuthenticated = false;
-  // clear any stored admin UI
+
   showSection('analyze');
 }
 

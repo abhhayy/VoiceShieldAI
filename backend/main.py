@@ -1,17 +1,65 @@
-from fastapi import FastAPI, File, UploadFile, HTTPException, Form
+from fastapi import FastAPI, File, UploadFile, HTTPException, Form, Depends, Cookie, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 import tempfile
 import os
 import logging
 import shutil
 from pathlib import Path
+from datetime import datetime, timedelta
+from jose import jwt, JWTError
+from passlib.context import CryptContext
 
 from models_manager import ModelsManager
 from supabase_scans import SupabaseIntegrationError, SupabaseScans
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+# Auth configuration
+SECRET_KEY = os.getenv("SECRET_KEY", "supersecretkey")
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24  # 24 hours
+ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "admin")
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "changeme")
+
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+def get_password_hash(password):
+    return pwd_context.hash(password)
+
+ADMIN_PASSWORD_HASH = get_password_hash(ADMIN_PASSWORD)
+
+def verify_password(plain_password, hashed_password):
+    return pwd_context.verify(plain_password, hashed_password)
+
+def create_access_token(data: dict, expires_delta: timedelta = None):
+    to_encode = data.copy()
+    if expires_delta:
+        expire = datetime.utcnow() + expires_delta
+    else:
+        expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    to_encode.update({"exp": expire})
+    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    return encoded_jwt
+
+async def get_current_user(token: str = Cookie(None)):
+    if not token:
+        return None
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        username: str = payload.get("sub")
+        if username is None:
+            return None
+    except JWTError:
+        return None
+    return username
+
+def admin_required(username: str = Depends(get_current_user)):
+    if username != ADMIN_USERNAME:
+        raise HTTPException(status_code=401, detail="Not authenticated as admin")
+    return username
 
 app = FastAPI(title="VoiceShield AI Backend")
 
@@ -123,9 +171,71 @@ async def health():
     }
 
 
+def _check_ffmpeg() -> bool:
+    """Return True if ffmpeg is available on PATH."""
+    return shutil.which("ffmpeg") is not None
+
+
+async def _check_supabase() -> bool:
+    """Try a lightweight query to verify Supabase connectivity."""
+    if not supabase_scans.configured:
+        return False
+    try:
+        # stats() does a simple select; reuse it
+        supabase_scans.stats()
+        return True
+    except Exception:
+        return False
+
+
+@app.get("/system-status")
+async def system_status():
+    """Return detailed status of each component."""
+    ffmpeg_ok = _check_ffmpeg()
+    supabase_ok = await _check_supabase()
+    return {
+        "backend": "ok",
+        "database": "ok" if supabase_scans.configured else "unavailable",
+        "deepfake_model": "ok" if models_manager.deepfake_detector is not None else "unavailable",
+        "speaker_model": "ok" if models_manager.speaker_verifier is not None else "unavailable",
+        "aasist": "ok" if models_manager.antispoof_detector is not None else "unavailable",
+        "ffmpeg": "ok" if ffmpeg_ok else "unavailable",
+        "supabase_connection": "ok" if await _check_supabase() else "error",
+    }
+
+
+# Authentication endpoints
+class LoginForm(BaseModel):
+    username: str
+    password: str
+
+@app.post("/admin/login")
+async def admin_login(form: LoginForm, response: Response):
+    if form.username != ADMIN_USERNAME or not verify_password(form.password, ADMIN_PASSWORD_HASH):
+        raise HTTPException(status_code=401, detail="Invalid credentials")
+    access_token = create_access_token(data={"sub": form.username})
+    response.set_cookie(key="access_token", value=access_token, httponly=True, max_age=ACCESS_TOKEN_EXPIRE_MINUTES*60, samesite="lax")
+    return {"message": "Logged in"}
+
+@app.post("/admin/logout")
+async def admin_logout(response: Response):
+    response.delete_cookie(key="access_token")
+    return {"message": "Logged out"}
+
+# Public recent analyses for dashboard (no auth)
+@app.get("/recent-analyses")
+async def recent_analyses(limit: int = 5):
+    limit = max(1, min(limit, 20))
+    try:
+        return {"items": supabase_scans.history(limit)}
+    except SupabaseIntegrationError as exc:
+        logger.error("Unable to load recent analyses: %s", exc)
+        raise HTTPException(status_code=503, detail="Recent analyses temporarily unavailable") from exc
+
+# Protected scan history (admin only)
 @app.get("/history")
-async def scan_history(limit: int = 20):
-    """Return the newest persisted scans for the dashboard."""
+async def scan_history(limit: int = 20, current_user: str = Depends(admin_required)):
+    """Return the newest persisted scans for the admin dashboard."""
     limit = max(1, min(limit, 100))
     try:
         return {"items": supabase_scans.history(limit)}

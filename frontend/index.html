@@ -113,9 +113,10 @@
     <div class="navlinks">
       <button id="nav-dashboard" class="active" onclick="showSection('dashboard')">Dashboard</button>
       <button id="nav-analyze" onclick="showSection('analyze')">Analyze Voice</button>
-      <button id="nav-history" onclick="showSection('history')">Scan History</button>
       <button id="nav-speaker" onclick="showSection('speaker')">Speaker Reference</button>
       <button id="nav-status" onclick="showSection('status')">System Status</button>
+      <button id="nav-history" onclick="showSection('history')">Scan History</button>
+      <button id="nav-admin" onclick="showSection('admin')">Admin Portal</button>
     </div>
   </nav>
 
@@ -127,13 +128,6 @@
       <article class="card"><div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg> Threats Detected</div><div class="stat-value ai" id="dash-threats">0</div></article>
       <article class="card"><div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> High‑Risk</div><div class="stat-value danger" id="dash-high">0</div></article>
       <article class="card"><div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg> Genuine</div><div class="stat-value ok" id="dash-genuine">0</div></article>
-    </div>
-
-    <div class="grid grid-2" style="margin-top:1rem">
-      <article class="card"><h3 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg> Security Engine Status</h3>
-      <div id="engine-status" style="display:flex;flex-direction:column;gap:.5rem;font-size:.9rem"></div></article>
-      <article class="card"><h3 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> Threat Overview</h3>
-      <div id="threat-overview" style="font-size:.9rem;color:var(--text-secondary)">No scan data available.</div></article>
     </div>
 
     <article class="card" style="margin-top:1rem">
@@ -207,14 +201,62 @@
     </div>
   </section>
 
-  <!-- --------------------------------------------------- -->
-  <section id="section-status" class="section hidden">
-    <h2 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg> System Status</h2>
-    <div id="system-status" style="display:flex;flex-direction:column;gap:.5rem;font-size:.95rem"></div>
-    <p style="margin-top:1rem;font-size:.75rem;color:var(--muted)">Audio is processed transiently. Voice recordings are not retained.</p>
   </section>
 
-  <footer>Prototype for SIH 2026 — <a href="https://github.com" target="_blank" rel="noopener">SVARA</a> — Not for production use</footer>
+  <!-- --------------------------------------------------- -->
+  <section id="section-login" class="section hidden">
+    <h2 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Admin Login</h2>
+    <div style="max-width:320px;margin:0 auto;">
+      <div style="display:flex;flex-direction:column;gap:.75rem;">
+        <input type="text" id="loginUsername" placeholder="Username" style="padding:.6rem;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);color:var(--text);" autocomplete="username">
+        <input type="password" id="loginPassword" placeholder="Password" style="padding:.6rem;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);color:var(--text);" autocomplete="current-password">
+        <button class="btn btn-primary" onclick="adminLogin()" style="width:100%;">Login</button>
+        <p id="loginError" style="color:var(--danger);font-size:.85rem;text-align:center;display:none;"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- --------------------------------------------------- -->
+  <section id="section-admin" class="section hidden">
+    <h2 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> Admin Portal</h2>
+    <div class="grid grid-2" style="margin-bottom:1rem;">
+      <article class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.5rem;">
+          <h3 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg> Admin Dashboard</h3>
+          <button class="btn btn-secondary" onclick="adminLogout()" style="padding:.3rem .6rem;font-size:.75rem;">Logout</button>
+        </div>
+      <div class="grid grid-4" style="gap:.5rem;">
+        <div class="stat-card"><div class="stat-value total" id="admin-total-scans">0</div><div class="stat-label">Total Scans</div></div>
+        <div class="stat-card"><div class="stat-value ai" id="admin-fake-detections">0</div><div class="stat-label">Fake Detections</div></div>
+        <div class="stat-card"><div class="stat-value ok" id="admin-genuine-detections">0</div><div class="stat-label">Genuine Detections</div></div>
+        <div class="stat-card"><div class="stat-value danger" id="admin-high-risk">0</div><div class="stat-label">High-Risk Scans</div></div>
+        <div class="stat-card"><div class="stat-value total" id="admin-avg-risk">0</div><div class="stat-label">Avg Risk Score</div></div>
+        <div class="stat-card"><div class="stat-value total" id="admin-today-scans">0</div><div class="stat-label">Today's Scans</div></div>
+      </div>
+      <div style="margin-top:1rem;" id="admin-system-status">Loading system status…</div>
+    </article>
+    <article class="card"><h3 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg> Complete Scan History</h3>
+    <div style="overflow:auto" id="admin-history-table">Loading…</div>
+    </article>
+    </div>
+    <div class="grid grid-2" style="margin-top:1rem;">
+      <article class="card"><h3 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg> System Status</h3>
+      <div id="admin-system-status-detail" style="display:flex;flex-direction:column;gap:.5rem;font-size:.9rem"></div>
+    </article>
+    <article class="card"><h3 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> Threat Analytics</h3>
+    <div class="grid grid-2" style="gap:.75rem;">
+      <div class="stat-card"><div class="stat-value ai" id="admin-fake-count">0</div><div class="stat-label">Fake</div></div>
+      <div class="stat-card"><div class="stat-value ok" id="admin-genuine-count">0</div><div class="stat-label">Genuine</div></div>
+      <div class="stat-card"><div class="stat-value danger" id="admin-critical-count">0</div><div class="stat-label">Critical</div></div>
+      <div class="stat-card"><div class="stat-value warn" id="admin-high-count">0</div><div class="stat-label">High</div></div>
+      <div class="stat-card"><div class="stat-value warn" id="admin-medium-count">0</div><div class="stat-label">Medium</div></div>
+      <div class="stat-card"><div class="stat-value ok" id="admin-low-count">0</div><div class="stat-label">Low</div></div>
+    </div>
+    <div style="margin-top:1rem;max-height:200px;overflow:auto" id="admin-recent-activity">No recent activity.</div>
+    </article>
+  </section>
+
+  <footer>Developed by TECH INNOVA</footer>
 </div>
 
 <!-- loading / toast -->
@@ -233,6 +275,7 @@ const TEST_DEFS = [
   {id:'authenticity',name:'Voice Authenticity',desc:'Overall naturalness and consistency scoring.',icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="20 6 9 17 4 12"/></svg>'}
 ];
 let mediaRecorder=null,audioChunks=[],audioBlob=null,audioUrl=null;
+let isAdminAuthenticated = false;
 
 /* --------------------------------------------------------------
    DOM REFERENCES
@@ -246,19 +289,50 @@ const riskFill=document.getElementById('riskFill'),verdictEl=document.getElement
 const statTotal=document.getElementById('statTotal'),statAIDetected=document.getElementById('statAIDetected'),statAuthentic=document.getElementById('statAuthentic');
 const enrollBtn=document.getElementById('enrollBtn'),enrollNameInput=document.getElementById('enrollNameInput');
 const enrolledList=document.getElementById('enrolledList'),speakerStatusText=document.getElementById('speakerStatusText');
+// Admin DOM refs
+const adminTotalScans=document.getElementById('admin-total-scans');
+const adminFakeDetections=document.getElementById('admin-fake-detections');
+const adminGenuineDetections=document.getElementById('admin-genuine-detections');
+const adminHighRisk=document.getElementById('admin-high-risk');
+const adminAvgRisk=document.getElementById('admin-avg-risk');
+const adminTodayScans=document.getElementById('admin-today-scans');
+const adminSystemStatus=document.getElementById('admin-system-status');
+const adminHistoryTable=document.getElementById('admin-history-table');
+const adminFakeCount=document.getElementById('admin-fake-count');
+const adminGenuineCount=document.getElementById('admin-genuine-count');
+const adminCriticalCount=document.getElementById('admin-critical-count');
+const adminHighCount=document.getElementById('admin-high-count');
+const adminMediumCount=document.getElementById('admin-medium-count');
+const adminLowCount=document.getElementById('admin-low-count');
+const adminRecentActivity=document.getElementById('admin-recent-activity');
+const adminSystemStatusDetail=document.getElementById('admin-system-status-detail');
 
 /* --------------------------------------------------------------
    NAVIGATION
    -------------------------------------------------------------- */
+/* --------------------------------------------------------------
+   NAVIGATION
+   -------------------------------------------------------------- */
 function showSection(id){
+  if((id==='admin' || id==='history') && !isAdminAuthenticated){
+    document.querySelectorAll('.section').forEach(s=>s.classList.add('hidden'));
+    document.getElementById('section-login').classList.remove('hidden');
+    document.querySelectorAll('.navlinks button').forEach(b=>b.classList.remove('active'));
+    return;
+  }
   document.querySelectorAll('.section').forEach(s=>s.classList.add('hidden'));
   document.getElementById('section-'+id).classList.remove('hidden');
   document.querySelectorAll('.navlinks button').forEach(b=>b.classList.remove('active'));
   document.getElementById('nav-'+id).classList.add('active');
   if(id==='speaker') fetchEnrolled();
-  if(id==='dashboard') loadDashboard();
+  if(id==='dashboard') { loadDashboard(); startDashboardRefresh(); }
+  else { stopDashboardRefresh(); }
   if(id==='history') loadHistory();
-  if(id==='status') loadSystemStatus();
+  if(id==='status') { loadSystemStatus(); startStatusRefresh(); }
+  else { stopStatusRefresh(); }
+  if(id==='speaker') fetchEnrolled();
+  if(id==='admin') { loadAdminDashboard(); loadAdminHistory(); loadAdminSystemStatus(); loadAdminThreatAnalytics(); startAdminRefresh(); }
+  else { stopAdminRefresh(); }
 }
 
 /* --------------------------------------------------------------
@@ -363,47 +437,53 @@ function resetResults(){overallScore.textContent='—';overallScore.className='o
 function resetTestStatus(){resetResults()}
 
 /* --------------------------------------------------------------
-   DASHBOARD / HISTORY / STATUS LOADERS (stubs – DB added later)
+   DASHBOARD LOADER
    -------------------------------------------------------------- */
 async function loadDashboard(){
   try{
-    const r = await fetch(`${API_BASE}/stats`);
-    const d = await r.json();
-    document.getElementById('dash-total').textContent      = d.total;
-    document.getElementById('dash-threats').textContent    = d.threats;
-    document.getElementById('dash-high').textContent       = d.high_risk;
-    document.getElementById('dash-genuine').textContent    = d.genuine;
-  }catch{/* ignore – UI stays at zeros */}
-}
+    const [statsRes, recentRes] = await Promise.all([
+      fetch(`${API_BASE}/stats`),
+      fetch(`${API_BASE}/recent-analyses?limit=5`)
+    ]);
+    const stats = await statsRes.json();
+    const recent = await recentRes.json();
 
-async function loadHistory(){
-  const box = document.getElementById('history-table');
-  try{
-    const r = await fetch(`${API_BASE}/history?limit=20`);
-    const d = await r.json();
-    if(!d.items.length){ box.textContent = 'No scan history available.'; return; }
-    box.innerHTML = `
-      <table style="width:100%;border-collapse:collapse;font-size:.85rem">
-        <thead><tr style="text-align:left;border-bottom:1px solid var(--border)">
-          <th style="padding:.4rem">Date</th><th style="padding:.4rem">File</th>
-          <th style="padding:.4rem">Verdict</th><th style="padding:.4rem">Risk</th>
-          <th style="padding:.4rem">Level</th><th style="padding:.4rem">Speaker</th>
-        </tr></thead>
-        <tbody>
-        ${d.items.map(s=>`
-          <tr style="border-bottom:1px solid var(--border)">
-            <td style="padding:.4rem">${new Date(s.created_at).toLocaleString()}</td>
-            <td style="padding:.4rem">${s.filename}</td>
-            <td style="padding:.4rem">${s.deepfake_verdict}</td>
-            <td style="padding:.4rem">${s.risk_score.toFixed(1)}</td>
-            <td style="padding:.4rem">${s.risk_level}</td>
-            <td style="padding:.4rem">${s.speaker_verified?'✓ Verified':'✗ Mismatch'}</td>
-          </tr>`).join('')}
-        </tbody></table>`;
-  }catch{ box.textContent='Unable to load history.'; }
-}
+    document.getElementById('dash-total').textContent      = stats.total;
+    document.getElementById('dash-threats').textContent    = stats.threats;
+    document.getElementById('dash-high').textContent       = stats.high_risk;
+    document.getElementById('dash-genuine').textContent    = stats.genuine;
 
-/* The existing `loadSystemStatus` already works – it calls /health. */
+    // Recent analyses table
+    const tbody = document.querySelector('#recent-table tbody') || document.getElementById('recent-table');
+    if(recent.items && recent.items.length){
+      tbody.innerHTML = recent.items.slice(0,5).map(s=>`
+        <tr style="border-bottom:1px solid var(--border)">
+          <td style="padding:.4rem">${new Date(s.created_at).toLocaleString()}</td>
+          <td style="padding:.4rem">${s.filename}</td>
+          <td style="padding:.4rem">${s.deepfake_verdict}</td>
+          <td style="padding:.4rem">${s.risk_score.toFixed(1)}</td>
+          <td style="padding:.4rem">${s.risk_level}</td>
+          <td style="padding:.4rem">${s.speaker_verified?'✓ Verified':'✗ Mismatch'}</td>
+        </tr>`).join('');
+    }else{
+      tbody.innerHTML = '<tr><td colspan="6" style="padding:.4rem;text-align:center;color:var(--muted)">No recent analyses.</td></tr>';
+    }
+
+    // Threat Overview dynamic
+    const threatOverview = document.getElementById('threat-overview');
+    if(threatOverview){
+      // use stats and maybe recent for levels
+      const levels = {CRITICAL:0,HIGH:0,MEDIUM:0,LOW:0};
+      // we can compute from stats? stats only has high_risk. Use recent items for levels if available
+      // fallback: use stats.high_risk for HIGH, assume CRITICAL=0
+      threatOverview.innerHTML = `Fake: ${stats.threats} | Genuine: ${stats.genuine} | Critical: 0 | High: ${stats.high_risk} | Medium: 0 | Low: 0`;
+    }
+  }catch(e){
+    console.error('Dashboard load failed', e);
+  }
+}
+  
+
 async function loadSystemStatus(){
   const box=document.getElementById('system-status');
   try{
@@ -420,11 +500,191 @@ async function loadSystemStatus(){
     box.textContent='Unable to reach backend.';
   }
 }
+
+/* --------------------------------------------------------------
+   REFRESH HELPERS
+   -------------------------------------------------------------- */
+let dashboardRefreshInterval = null;
+let statusRefreshInterval = null;
+let adminRefreshInterval = null;
+
+function startDashboardRefresh(){
+  if(dashboardRefreshInterval) return;
+  loadDashboard();
+  dashboardRefreshInterval = setInterval(loadDashboard, 30000); // every 30s
+}
+function stopDashboardRefresh(){
+  if(dashboardRefreshInterval){ clearInterval(dashboardRefreshInterval); dashboardRefreshInterval=null; }
+}
+function startStatusRefresh(){
+  if(statusRefreshInterval) return;
+  loadSystemStatus();
+  statusRefreshInterval = setInterval(loadSystemStatus, 15000); // every 15s
+}
+function stopStatusRefresh(){
+  if(statusRefreshInterval){ clearInterval(statusRefreshInterval); statusRefreshInterval=null; }
+}
+function startAdminRefresh(){
+  if(adminRefreshInterval) return;
+  loadAdminSystemStatus();
+  adminRefreshInterval = setInterval(loadAdminSystemStatus, 15000);
+}
+function stopAdminRefresh(){
+  if(adminRefreshInterval){ clearInterval(adminRefreshInterval); adminRefreshInterval=null; }
+}
+
+
+
+/* --------------------------------------------------------------
+   ADMIN LOADERS
+   -------------------------------------------------------------- */
+async function loadAdminDashboard(){
+  try{
+    const r = await fetch(`${API_BASE}/stats`);
+    const s = await r.json();
+    adminTotalScans.textContent = s.total;
+    adminFakeDetections.textContent = s.threats;
+    adminGenuineDetections.textContent = s.genuine;
+    adminHighRisk.textContent = s.high_risk;
+    // average risk score not directly available; compute approx from recent scans
+    const hist = await fetch(`${API_BASE}/history?limit=100`).then(r=>r.json());
+    if(hist.items && hist.items.length){
+      const avg = hist.items.reduce((a,b)=>a+b.risk_score,0)/hist.items.length;
+      adminAvgRisk.textContent = avg.toFixed(1);
+      // today's scans (created_at today)
+      const today = new Date().toISOString().split('T')[0];
+      const todayCount = hist.items.filter(s=>s.created_at.startsWith(today)).length;
+      adminTodayScans.textContent = todayCount;
+    }
+  }catch(e){ console.error(e); }
+}
+
+async function loadAdminHistory(){
+  try{
+    const r = await fetch(`${API_BASE}/history?limit=100`);
+    const d = await r.json();
+    if(!d.items || !d.items.length){
+      adminHistoryTable.innerHTML = '<p style="color:var(--muted);padding:.5rem">No scan history.</p>';
+      return;
+    }
+    function fmt(val, fn){
+      return val!=null && !isNaN(val) ? fn(val) : 'N/A';
+    }
+    adminHistoryTable.innerHTML = `
+      <table style="width:100%;border-collapse:collapse;font-size:.8rem">
+        <thead><tr style="text-align:left;border-bottom:1px solid var(--border)">
+          <th style="padding:.3rem">Date</th><th style="padding:.3rem">File</th>
+          <th style="padding:.3rem">Deepfake Verdict</th><th style="padding:.3rem">Deepfake %</th>
+          <th style="padding:.3rem">Speaker Sim</th><th style="padding:.3rem">Speaker Ver</th>
+          <th style="padding:.3rem">Anti‑Spoof %</th>
+          <th style="padding:.3rem">Risk Score</th><th style="padding:.3rem">Risk Level</th>
+          <th style="padding:.3rem">Action</th>
+        </tr></thead>
+        <tbody>
+        ${d.items.map(s=>`
+          <tr style="border-bottom:1px solid var(--border)">
+            <td style="padding:.3rem">${new Date(s.created_at).toLocaleString()}</td>
+            <td style="padding:.3rem">${s.filename}</td>
+            <td style="padding:.3rem">${s.deepfake_verdict||'N/A'}</td>
+            <td style="padding:.3rem">${fmt(s.deepfake_probability, v=>(v*100).toFixed(1)+'%')}</td>
+            <td style="padding:.3rem">${fmt(s.speaker_similarity, v=>(v*100).toFixed(1)+'%')}</td>
+            <td style="padding:.3rem">${s.speaker_verified?'✓ Verified':'✗ Mismatch'}</td>
+            <td style="padding:.3rem">${fmt(s.anti_spoof_score, v=>(v*100).toFixed(1)+'%')}</td>
+            <td style="padding:.3rem">${fmt(s.risk_score, v=>v.toFixed(1))}</td>
+            <td style="padding:.3rem">${s.risk_level||'N/A'}</td>
+            <td style="padding:.3rem">${s.recommended_action||'N/A'}</td>
+          </tr>`).join('')}
+        </tbody></table>`;
+  }catch(e){ adminHistoryTable.innerHTML = '<p style="color:var(--danger);padding:.5rem">Failed to load history.</p>'; }
+}
+
+async function loadAdminSystemStatus(){
+  try{
+    const r = await fetch(`${API_BASE}/system-status`);
+    const d = await r.json();
+    const components = [
+      {key:'backend',label:'Backend'},
+      {key:'database',label:'Database'},
+      {key:'deepfake_model',label:'Deepfake Model'},
+      {key:'speaker_model',label:'Speaker Model'},
+      {key:'aasist',label:'AASIST'},
+      {key:'ffmpeg',label:'FFmpeg'},
+      {key:'supabase_connection',label:'Supabase Connection'},
+    ];
+    adminSystemStatusDetail.innerHTML = components.map(c=>`
+      <div style="display:flex;justify-content:space-between;padding:.3rem 0;border-bottom:1px solid var(--border)">
+        <span>${c.label}</span>
+        <span class="status-dot ${d[c.key]==='ok'?'online':d[c.key]==='error'?'danger':'offline'}"></span>
+        <span>${d[c.key]}</span>
+      </div>`).join('');
+  }catch(e){ adminSystemStatusDetail.textContent='Unable to load system status.'; }
+}
+
+async function loadAdminThreatAnalytics(){
+  try{
+    const r = await fetch(`${API_BASE}/stats`);
+    const s = await r.json();
+    adminFakeCount.textContent = s.threats;
+    adminGenuineCount.textContent = s.genuine;
+    // risk level distribution not directly available; approximate using history
+    const hist = await fetch(`${API_BASE}/history?limit=200`).then(r=>r.json());
+    const levels = {CRITICAL:0,HIGH:0,MEDIUM:0,LOW:0};
+    if(hist.items){
+      hist.items.forEach(s=>{ if(levels[s.risk_level]!==undefined) levels[s.risk_level]++; });
+    }
+    adminCriticalCount.textContent = levels.CRITICAL;
+    adminHighCount.textContent = levels.HIGH;
+    adminMediumCount.textContent = levels.MEDIUM;
+    adminLowCount.textContent = levels.LOW;
+    // recent activity: last 5 scans
+    if(hist.items && hist.items.length){
+      adminRecentActivity.innerHTML = hist.items.slice(0,5).map(s=>`
+        <div style="padding:.3rem 0;border-bottom:1px solid var(--border);font-size:.8rem">
+          <strong>${s.filename}</strong> – ${s.deepfake_verdict} (${(s.deepfake_probability*100).toFixed(0)}%) – ${s.risk_level}
+        </div>`).join('');
+    }
+  }catch(e){ console.error(e); }
+}
 /* --------------------------------------------------------------
    TOAST
    -------------------------------------------------------------- */
 function toastMsg(msg,err){toast.textContent=msg;toast.className='toast active'+(err?' toast-error':'');setTimeout(()=>toast.classList.remove('active'),5000)}
 function hideToast(){toast.classList.remove('active')}
+
+/* --------------------------------------------------------------
+   ADMIN AUTH
+   -------------------------------------------------------------- */
+async function adminLogin(){
+  const username = document.getElementById('loginUsername').value;
+  const password = document.getElementById('loginPassword').value;
+  const errEl = document.getElementById('loginError');
+  errEl.style.display='none';
+  try{
+    const res = await fetch(`${API_BASE}/admin/login`,{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({username,password})
+    });
+    if(!res.ok){
+      const err = await res.json();
+      throw new Error(err.detail || 'Login failed');
+    }
+    isAdminAuthenticated = true;
+    document.getElementById('section-login').classList.add('hidden');
+    showSection('admin');
+  }catch(e){
+    errEl.textContent = e.message;
+    errEl.style.display='block';
+  }
+}
+async function adminLogout(){
+  try{
+    await fetch(`${API_BASE}/admin/logout`,{method:'POST'});
+  }catch(e){}
+  isAdminAuthenticated = false;
+  // clear any stored admin UI
+  showSection('analyze');
+}
 
 /* --------------------------------------------------------------
    INIT

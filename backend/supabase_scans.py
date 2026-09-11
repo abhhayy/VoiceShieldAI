@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
@@ -80,14 +81,21 @@ class SupabaseScans:
         deepfake = result.get("deepfake", {})
         speaker = result.get("speaker_verification", {})
         risk = result.get("risk", {})
-        # These are the fields consumed by the existing history and dashboard
-        # UI. Keeping the write narrow avoids coupling to optional columns.
+        audio = result.get("audio_info", {})
+        anti_spoof = result.get("anti_spoof", {})
+        level = risk.get("level") or ("CRITICAL" if (risk.get("score", 0) >= 80) else ("HIGH" if (risk.get("score", 0) >= 55) else ("MEDIUM" if (risk.get("score", 0) >= 30) else "LOW")))
+        action = "BLOCK" if level in ("CRITICAL", "HIGH") else ("FLAG" if level == "MEDIUM" else "ALLOW")
         row = {
             "filename": filename,
+            "duration": audio.get("duration"),
+            "deepfake_probability": deepfake.get("fake_probability"),
             "deepfake_verdict": deepfake.get("verdict"),
-            "risk_score": risk.get("score"),
-            "risk_level": risk.get("level"),
+            "speaker_similarity": speaker.get("similarity") if speaker.get("reference_available") else None,
             "speaker_verified": speaker.get("verified", False),
+            "anti_spoof_score": anti_spoof.get("spoof_probability"),
+            "risk_score": risk.get("score"),
+            "risk_level": level,
+            "recommended_action": action,
         }
         self._request("POST", payload=row, prefer="return=minimal")
 
@@ -95,19 +103,55 @@ class SupabaseScans:
         data, _ = self._request(
             "GET",
             query={
-                "select": "id,created_at,filename,deepfake_verdict,risk_score,risk_level,speaker_verified",
+                "select": "*",
                 "order": "created_at.desc",
                 "limit": str(limit),
             },
         )
         return data or []
 
-    def stats(self) -> dict[str, int]:
-        data, _ = self._request("GET", query={"select": "deepfake_verdict,risk_level"})
+    def stats(self) -> dict[str, Any]:
+        data, _ = self._request("GET", query={"select": "created_at,deepfake_verdict,risk_level,risk_score"})
         rows = data or []
+        total = len(rows)
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        threats = sum(1 for row in rows if row.get("deepfake_verdict") == "FAKE")
+        genuine = sum(1 for row in rows if row.get("deepfake_verdict") == "REAL")
+        critical = sum(1 for row in rows if row.get("risk_level") == "CRITICAL")
+        high = sum(1 for row in rows if row.get("risk_level") == "HIGH")
+        medium = sum(1 for row in rows if row.get("risk_level") == "MEDIUM")
+        low = sum(1 for row in rows if row.get("risk_level") == "LOW")
+        high_risk = critical + high
+        avg_risk = round(sum(float(r.get("risk_score") or 0) for r in rows) / total, 1) if total else 0.0
+        today_scans = sum(1 for r in rows if (r.get("created_at") or "").startswith(today))
         return {
-            "total": len(rows),
-            "threats": sum(row.get("deepfake_verdict") == "FAKE" for row in rows),
-            "high_risk": sum(row.get("risk_level") in {"HIGH", "CRITICAL"} for row in rows),
-            "genuine": sum(row.get("deepfake_verdict") == "REAL" for row in rows),
+            "total": total,
+            "threats": threats,
+            "high_risk": high_risk,
+            "genuine": genuine,
+            "critical": critical,
+            "high": high,
+            "medium": medium,
+            "low": low,
+            "avg_risk": avg_risk,
+            "today_scans": today_scans,
         }
+
+    def clear_history(self) -> int:
+        """Delete all scans from the public.scans table."""
+        data, _ = self._request(
+            "DELETE",
+            query={"id": "gt.0"},
+            prefer="return=representation",
+        )
+        return len(data) if isinstance(data, list) else 0
+
+    def delete_scan(self, scan_id: int) -> bool:
+        """Delete a single scan from the public.scans table."""
+        data, _ = self._request(
+            "DELETE",
+            query={"id": f"eq.{scan_id}"},
+            prefer="return=representation",
+        )
+        return bool(data)
+

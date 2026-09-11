@@ -1,0 +1,31 @@
+INFO:models_manager:Loading deepfake detector from C:\VoiceShieldAI\models\checkpoint_epoch_5.safetensors...
+INFO:httpx:HTTP Request: HEAD https://huggingface.co/microsoft/wavlm-large/resolve/main/config.json "HTTP/1.1 307 Temporary Redirect"
+INFO:httpx:HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/microsoft/wavlm-large/c1423ed94bb01d80a3f5ce5bc39f6026a0f4828c/config.json?%2Fmicrosoft%2Fwavlm-large%2Fresolve%2Fmain%2Fconfig.json=&etag=%22b1d1becf90dd05db908a9114148c204484ebec69%22 "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: HEAD https://huggingface.co/microsoft/wavlm-large/resolve/main/model.safetensors "HTTP/1.1 404 Not Found"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+WARNING:huggingface_hub.utils._http:Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+INFO:httpx:HTTP Request: HEAD https://huggingface.co/microsoft/wavlm-large/resolve/main/model.safetensors.index.json "HTTP/1.1 404 Not Found"
+INFO:httpx:HTTP Request: HEAD https://huggingface.co/microsoft/wavlm-large/resolve/main/pytorch_model.bin "HTTP/1.1 302 Found"
+INFO:httpx:HTTP Request: HEAD https://huggingface.co/microsoft/wavlm-large/resolve/main/model.safetensors "HTTP/1.1 404 Not Found"
+INFO:httpx:HTTP Request: GET https://huggingface.co/api/models/microsoft/wavlm-large "HTTP/1.1 200 OK"
+Loading weights:   0%|          | 0/488 [00:00<?, ?it/s]Loading weights: 100%|##########| 488/488 [00:00<00:00, 12694.17it/s]
+INFO:httpx:HTTP Request: GET https://huggingface.co/api/models/microsoft/wavlm-large/commits/main "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: GET https://huggingface.co/api/models/microsoft/wavlm-large/discussions?p=0 "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: GET https://huggingface.co/api/models/microsoft/wavlm-large/commits/refs%2Fpr%2F7 "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: HEAD https://huggingface.co/microsoft/wavlm-large/resolve/refs%2Fpr%2F7/model.safetensors.index.json "HTTP/1.1 404 Not Found"
+INFO:models_manager:Deepfake detector loaded
+INFO:models_manager:Loading speaker verifier from C:\VoiceShieldAI\models\spkrec-ecapa-voxceleb...
+INFO:httpx:HTTP Request: HEAD https://huggingface.co/microsoft/wavlm-large/resolve/refs%2Fpr%2F7/model.safetensors "HTTP/1.1 302 Found"
+INFO:speechbrain.utils.fetching:Fetch hyperparams.yaml: Using file found at 'C:\VoiceShieldAI\models\spkrec-ecapa-voxceleb\hyperparams.yaml'
+INFO:speechbrain.utils.fetching:Fetch embedding_model.ckpt: Using file found at 'C:\VoiceShieldAI\models\spkrec-ecapa-voxceleb\embedding_model.ckpt'
+INFO:speechbrain.utils.fetching:Fetch mean_var_norm_emb.ckpt: Using file found at 'C:\VoiceShieldAI\models\spkrec-ecapa-voxceleb\mean_var_norm_emb.ckpt'
+INFO:speechbrain.utils.fetching:Fetch classifier.ckpt: Using file found at 'C:\VoiceShieldAI\models\spkrec-ecapa-voxceleb\classifier.ckpt'
+INFO:speechbrain.utils.fetching:Fetch label_encoder.txt: Using file found at 'C:\VoiceShieldAI\models\spkrec-ecapa-voxceleb\label_encoder.ckpt'
+INFO:speechbrain.utils.parameter_transfer:Loading pretrained files for: embedding_model, mean_var_norm_emb, classifier, label_encoder
+INFO:models_manager:Speaker verifier loaded
+INFO:models_manager:Loading AASIST from C:\VoiceShieldAI\models\aasist\AASIST.pth...
+INFO:models_manager:AASIST loaded
+INFO:     Started server process [23332]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)

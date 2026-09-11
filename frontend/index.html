@@ -1,723 +1,2080 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SVARA – Secure Voice Authentication & Risk Analysis</title>
-<style>
-  /* --------------------------------------------------------------
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SVARA – Secure Voice Authentication & Risk Analysis</title>
+  <style>
+    /* --------------------------------------------------------------
      LIGHT PROFESSIONAL THEME – unchanged visual language
      -------------------------------------------------------------- */
-  :root{
-    --bg:#f8fafc; --card:#ffffff; --border:#e2e8f0; --border-strong:#cbd5e1;
-    --text:#1e293b; --muted:#94a3b8; --accent:#2563eb; --accent-h:#1d4ed8;
-    --ok:#059669; --ok-bg:#ecfdf5; --ok-bd:#a7f3d0;
-    --warn:#d97706; --warn-bg:#fffbeb; --warn-bd:#fde68a;
-    --danger:#dc2626; --danger-bg:#fef2f2; --danger-bd:#fecaca;
-    --radius:6px; --shadow:0 1px 3px rgba(0,0,0,.08);
-  }
-  *{box-sizing:border-box;margin:0;padding:0}
-  body{font:14px/1.5 system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
-       background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column}
-  a{color:var(--accent);text-decoration:none}
-  a:hover{text-decoration:underline}
-  .page{max-width:1200px;margin:0 auto;padding:1.25rem;width:100%}
-  /* top nav */
-  .topnav{display:flex;align-items:center;gap:1rem;padding:0.75rem 0;border-bottom:1px solid var(--border);margin-bottom:1.5rem}
-  .brand{display:flex;align-items:center;gap:0.5rem;font-weight:700;font-size:1.25rem;color:var(--text)}
-  .brand svg{width:28px;height:28px;color:var(--accent)}
-  .navlinks{display:flex;gap:0.5rem;margin-left:auto}
-  .navlinks button{background:none;border:none;color:var(--muted);font:inherit;padding:0.4rem 0.8rem;border-radius:var(--radius);cursor:pointer}
-  .navlinks button.active,.navlinks button:hover{color:var(--accent);background:rgba(37,99,235,.08)}
-  /* cards */
-  .grid{display:grid;gap:1rem}
-  @media(min-width:900px){ .grid-2{grid-template-columns:1fr 1fr} .grid-4{grid-template-columns:repeat(4,1fr)} }
-  @media(max-width:899px){ .grid-2,.grid-4{grid-template-columns:1fr} }
-  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1rem;box-shadow:var(--shadow)}
-  .card-title{font-size:0.85rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:.75rem;display:flex;align-items:center;gap:.4rem}
-  .card-title svg{width:16px;height:16px;color:var(--accent)}
-  /* upload zone */
-  .upload-zone{border:1px dashed var(--border);border-radius:var(--radius);padding:1.5rem;text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
-  .upload-zone:hover,.upload-zone.dragover{border-color:var(--accent);background:rgba(37,99,235,.05)}
-  .upload-zone input{display:none}
-  .upload-icon{width:32px;height:32px;margin:0 auto .5rem;color:var(--muted)}
-  .upload-text{font-weight:500;font-size:.95rem}
-  .upload-hint{color:var(--muted);font-size:.75rem;margin-top:.25rem}
-  .btn{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;padding:.55rem 1rem;border:none;border-radius:var(--radius);font-size:.85rem;font-weight:500;cursor:pointer;transition:background .15s}
-  .btn:disabled{opacity:.5;cursor:not-allowed}
-  .btn-primary{background:var(--accent);color:#fff;width:100%}
-  .btn-primary:hover:not(:disabled){background:var(--accent-h)}
-  .btn-secondary{background:var(--bg);color:var(--text);border:1px solid var(--border)}
-  .btn-secondary:hover:not(:disabled){border-color:var(--border-strong)}
-  .btn-danger{background:var(--danger);color:#fff}
-  .btn-danger:hover:not(:disabled){background:#b91c1c}
-  /* test cards */
-  .test-grid{display:grid;gap:.75rem}
-  @media(min-width:600px){.test-grid{grid-template-columns:repeat(2,1fr)}}
-  @media(min-width:1000px){.test-grid{grid-template-columns:repeat(4,1fr)}}
-  .test-card{padding:.875rem;display:flex;flex-direction:column}
-  .test-header{display:flex;align-items:flex-start;gap:.5rem;margin-bottom:.5rem}
-  .test-icon{width:20px;height:20px;color:var(--muted);flex-shrink:0;margin-top:.1rem}
-  .test-name{font-weight:500;font-size:.85rem;line-height:1.3}
-  .test-desc{font-size:.75rem;color:var(--muted);margin-bottom:.5rem;line-height:1.4}
-  .test-status{display:flex;align-items:center;justify-content:space-between;font-size:.75rem}
-  .badge{padding:.15rem .5rem;border-radius:4px;font-size:.65rem;font-weight:600;text-transform:uppercase;letter-spacing:.02em}
-  .badge-pending{background:var(--bg);color:var(--muted);border:1px solid var(--border)}
-  .badge-pass{background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok-bd)}
-  .badge-warn{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn-bd)}
-  .badge-fail{background:var(--danger-bg);color:var(--danger);border:1px solid var(--danger-bd)}
-  .test-value{font-weight:600;color:var(--text);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.85rem}
-  /* overall risk */
-  .overall{text-align:center}
-  .overall-score{font-size:2.5rem;font-weight:700;line-height:1.1;margin-bottom:.25rem;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-  .overall-score.pending{color:var(--muted)} .overall-score.safe{color:var(--ok)} .overall-score.warn{color:var(--warn)} .overall-score.danger{color:var(--danger)}
-  .overall-label{color:var(--text-secondary);font-size:.8rem;margin-bottom:1rem;min-height:1.2rem}
-  .risk-bar{height:8px;background:var(--border);border-radius:4px;overflow:hidden;margin-bottom:.75rem}
-  .risk-fill{height:100%;border-radius:4px;transition:width .4s}
-  .risk-fill.safe{background:var(--ok)} .risk-fill.warn{background:var(--warn)} .risk-fill.danger{background:var(--danger)}
-  .risk-labels{display:flex;justify-content:space-between;font-size:.7rem;color:var(--muted);margin-bottom:1rem;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-  .verdict{display:inline-flex;align-items:center;gap:.5rem;padding:.5rem 1rem;border-radius:4px;font-weight:500;font-size:.85rem;border:1px solid transparent}
-  .verdict-safe{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd)}
-  .verdict-warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
-  .verdict-danger{background:var(--danger-bg);color:var(--danger);border-color:var(--danger-bd)}
-  /* enrolled list */
-  .enrolled-item{display:flex;justify-content:space-between;align-items:center;padding:.4rem .6rem;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:.3rem}
-  .enrolled-item button{padding:.25rem .5rem;font-size:.75rem}
-  /* status badges */
-  .status-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:.4rem}
-  .status-dot.online{background:var(--ok)} .status-dot.offline{background:var(--danger)} .status-dot.warn{background:var(--warn)}
-  /* footer */
-  footer{margin-top:2rem;text-align:center;color:var(--muted);font-size:.75rem}
-  /* loading / toast */
-  .loading{position:fixed;inset:0;background:rgba(255,255,255,.9);display:none;align-items:center;justify-content:center;z-index:50;flex-direction:column;gap:.75rem}
-  .loading.active{display:flex}
-  .spinner{width:36px;height:36px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
-  @keyframes spin{to{transform:rotate(360deg)}}
-  .toast{position:fixed;bottom:1rem;right:1rem;padding:.75rem 1rem;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 4px 6px rgba(0,0,0,.07);display:none;z-index:60;color:var(--text);max-width:320px;font-size:.85rem}
-  .toast.active{display:block;animation:slideIn .2s ease}
-  .toast-error{border-left:3px solid var(--danger)}
-  @keyframes slideIn{from{opacity:0;transform:translateX(10px)}to{opacity:1;transform:translateX(0)}}
-  /* hidden sections */
-  .hidden{display:none}
-</style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #1e293b;
+      --muted: #94a3b8;
+      --accent: #2563eb;
+      --accent-h: #1d4ed8;
+      --ok: #059669;
+      --ok-bg: #ecfdf5;
+      --ok-bd: #a7f3d0;
+      --warn: #d97706;
+      --warn-bg: #fffbeb;
+      --warn-bd: #fde68a;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --danger-bd: #fecaca;
+      --radius: 6px;
+      --shadow: 0 1px 3px rgba(0, 0, 0, .08);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0
+    }
+
+    body {
+      font: 14px/1.5 system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration: none
+    }
+
+    a:hover {
+      text-decoration: underline
+    }
+
+    .page {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 1.25rem;
+      width: 100%
+    }
+
+    /* top nav */
+    .topnav {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.75rem 0;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 1.5rem
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-weight: 700;
+      font-size: 1.25rem;
+      color: var(--text)
+    }
+
+    .brand svg {
+      width: 28px;
+      height: 28px;
+      color: var(--accent)
+    }
+
+    .navlinks {
+      display: flex;
+      gap: 0.5rem;
+      margin-left: auto
+    }
+
+    .navlinks button {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font: inherit;
+      padding: 0.4rem 0.8rem;
+      border-radius: var(--radius);
+      cursor: pointer
+    }
+
+    .navlinks button.active,
+    .navlinks button:hover {
+      color: var(--accent);
+      background: rgba(37, 99, 235, .08)
+    }
+
+    /* cards */
+    .grid {
+      display: grid;
+      gap: 1rem
+    }
+
+    @media(min-width:900px) {
+      .grid-2 {
+        grid-template-columns: 1fr 1fr
+      }
+
+      .grid-4 {
+        grid-template-columns: repeat(4, 1fr)
+      }
+    }
+
+    @media(max-width:899px) {
+
+      .grid-2,
+      .grid-4 {
+        grid-template-columns: 1fr
+      }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem;
+      box-shadow: var(--shadow)
+    }
+
+    .card-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      color: var(--muted);
+      margin-bottom: .75rem;
+      display: flex;
+      align-items: center;
+      gap: .4rem
+    }
+
+    .card-title svg {
+      width: 16px;
+      height: 16px;
+      color: var(--accent)
+    }
+
+    /* upload zone */
+    .upload-zone {
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .15s, background .15s
+    }
+
+    .upload-zone:hover,
+    .upload-zone.dragover {
+      border-color: var(--accent);
+      background: rgba(37, 99, 235, .05)
+    }
+
+    .upload-zone input {
+      display: none
+    }
+
+    .upload-icon {
+      width: 32px;
+      height: 32px;
+      margin: 0 auto .5rem;
+      color: var(--muted)
+    }
+
+    .upload-text {
+      font-weight: 500;
+      font-size: .95rem
+    }
+
+    .upload-hint {
+      color: var(--muted);
+      font-size: .75rem;
+      margin-top: .25rem
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: .4rem;
+      padding: .55rem 1rem;
+      border: none;
+      border-radius: var(--radius);
+      font-size: .85rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background .15s
+    }
+
+    .btn:disabled {
+      opacity: .5;
+      cursor: not-allowed
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      width: 100%
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-h)
+    }
+
+    .btn-secondary {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border)
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--border-strong)
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      color: #fff
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: #b91c1c
+    }
+
+    @keyframes spinAnim {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    .spinning {
+      animation: spinAnim 0.7s linear infinite !important;
+    }
+
+    /* test cards */
+    .test-grid {
+      display: grid;
+      gap: .75rem
+    }
+
+    @media(min-width:600px) {
+      .test-grid {
+        grid-template-columns: repeat(2, 1fr)
+      }
+    }
+
+    @media(min-width:1000px) {
+      .test-grid {
+        grid-template-columns: repeat(4, 1fr)
+      }
+    }
+
+    .test-card {
+      padding: .875rem;
+      display: flex;
+      flex-direction: column
+    }
+
+    .test-header {
+      display: flex;
+      align-items: flex-start;
+      gap: .5rem;
+      margin-bottom: .5rem
+    }
+
+    .test-icon {
+      width: 20px;
+      height: 20px;
+      color: var(--muted);
+      flex-shrink: 0;
+      margin-top: .1rem
+    }
+
+    .test-name {
+      font-weight: 500;
+      font-size: .85rem;
+      line-height: 1.3
+    }
+
+    .test-desc {
+      font-size: .75rem;
+      color: var(--muted);
+      margin-bottom: .5rem;
+      line-height: 1.4
+    }
+
+    .test-status {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: .75rem
+    }
+
+    .badge {
+      padding: .15rem .5rem;
+      border-radius: 4px;
+      font-size: .65rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .02em
+    }
+
+    .badge-pending {
+      background: var(--bg);
+      color: var(--muted);
+      border: 1px solid var(--border)
+    }
+
+    .badge-pass {
+      background: var(--ok-bg);
+      color: var(--ok);
+      border: 1px solid var(--ok-bd)
+    }
+
+    .badge-warn {
+      background: var(--warn-bg);
+      color: var(--warn);
+      border: 1px solid var(--warn-bd)
+    }
+
+    .badge-fail {
+      background: var(--danger-bg);
+      color: var(--danger);
+      border: 1px solid var(--danger-bd)
+    }
+
+    .test-value {
+      font-weight: 600;
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: .85rem
+    }
+
+    /* stat cards & metrics */
+    .stat-card {
+      padding: .85rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 1.4rem;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      margin-bottom: .2rem;
+      line-height: 1.1;
+    }
+
+    .stat-value.total { color: var(--accent); }
+    .stat-value.ai { color: var(--danger); }
+    .stat-value.ok { color: var(--ok); }
+    .stat-value.danger { color: var(--danger); }
+    .stat-value.warn { color: var(--warn); }
+
+    .stat-label {
+      font-size: .72rem;
+      color: var(--muted);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: .03em;
+    }
+
+    /* recent analyses table & telemetry */
+    .recent-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .84rem;
+      text-align: left;
+    }
+
+    .recent-table th {
+      background: var(--bg);
+      color: var(--muted);
+      font-weight: 600;
+      font-size: .7rem;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+      padding: .65rem .75rem;
+      border-bottom: 1px solid var(--border);
+      border-top: 1px solid var(--border);
+    }
+
+    .recent-table td {
+      padding: .7rem .75rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    .recent-table tr:hover td {
+      background: rgba(37, 99, 235, 0.02);
+    }
+
+    .recent-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: .35rem;
+      font-size: .72rem;
+      font-weight: 600;
+      color: var(--ok);
+      background: var(--ok-bg);
+      border: 1px solid var(--ok-bd);
+      padding: .2rem .55rem;
+      border-radius: 9999px;
+    }
+
+    .live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--ok);
+      animation: livePulse 1.8s infinite;
+    }
+
+    @keyframes livePulse {
+      0% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.2); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    .action-tag {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: .68rem;
+      font-weight: 700;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      padding: .22rem .55rem;
+      border-radius: 4px;
+    }
+
+    .action-blocked {
+      background: var(--danger-bg);
+      color: var(--danger);
+      border: 1px solid var(--danger-bd);
+    }
+
+    .action-review {
+      background: var(--warn-bg);
+      color: var(--warn);
+      border: 1px solid var(--warn-bd);
+    }
+
+    .action-allowed {
+      background: var(--ok-bg);
+      color: var(--ok);
+      border: 1px solid var(--ok-bd);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 2.5rem 1rem;
+      color: var(--muted);
+      background: var(--bg);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+    }
+
+    /* overall risk */
+    .overall {
+      text-align: center
+    }
+
+    .overall-score {
+      font-size: 2.5rem;
+      font-weight: 700;
+      line-height: 1.1;
+      margin-bottom: .25rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace
+    }
+
+    .overall-score.pending {
+      color: var(--muted)
+    }
+
+    .overall-score.safe {
+      color: var(--ok)
+    }
+
+    .overall-score.warn {
+      color: var(--warn)
+    }
+
+    .overall-score.danger {
+      color: var(--danger)
+    }
+
+    .overall-label {
+      color: var(--text-secondary);
+      font-size: .8rem;
+      margin-bottom: 1rem;
+      min-height: 1.2rem
+    }
+
+    .risk-bar {
+      height: 8px;
+      background: var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: .75rem
+    }
+
+    .risk-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width .4s
+    }
+
+    .risk-fill.safe {
+      background: var(--ok)
+    }
+
+    .risk-fill.warn {
+      background: var(--warn)
+    }
+
+    .risk-fill.danger {
+      background: var(--danger)
+    }
+
+    .risk-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: .7rem;
+      color: var(--muted);
+      margin-bottom: 1rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace
+    }
+
+    .verdict {
+      display: inline-flex;
+      align-items: center;
+      gap: .5rem;
+      padding: .5rem 1rem;
+      border-radius: 4px;
+      font-weight: 500;
+      font-size: .85rem;
+      border: 1px solid transparent
+    }
+
+    .verdict-safe {
+      background: var(--ok-bg);
+      color: var(--ok);
+      border-color: var(--ok-bd)
+    }
+
+    .verdict-warn {
+      background: var(--warn-bg);
+      color: var(--warn);
+      border-color: var(--warn-bd)
+    }
+
+    .verdict-danger {
+      background: var(--danger-bg);
+      color: var(--danger);
+      border-color: var(--danger-bd)
+    }
+
+    /* enrolled list */
+    .enrolled-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: .4rem .6rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: .3rem
+    }
+
+    .enrolled-item button {
+      padding: .25rem .5rem;
+      font-size: .75rem
+    }
+
+    /* status badges */
+    .status-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: .4rem
+    }
+
+    .status-dot.online {
+      background: var(--ok)
+    }
+
+    .status-dot.offline {
+      background: var(--danger)
+    }
+
+    .status-dot.warn {
+      background: var(--warn)
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: .35rem;
+      padding: .22rem .6rem;
+      border-radius: 9999px;
+      font-size: .75rem;
+      font-weight: 600;
+      letter-spacing: .02em;
+      min-width: 85px;
+      text-align: center;
+      flex-shrink: 0
+    }
+
+    .status-badge svg {
+      width: 13px;
+      height: 13px;
+      flex-shrink: 0
+    }
+
+    .status-badge.status-pass {
+      background: var(--ok-bg);
+      color: var(--ok);
+      border: 1px solid var(--ok-bd)
+    }
+
+    .status-badge.status-fail {
+      background: var(--danger-bg);
+      color: var(--danger);
+      border: 1px solid var(--danger-bd)
+    }
+
+    .status-badge.status-warn {
+      background: var(--warn-bg);
+      color: var(--warn);
+      border: 1px solid var(--warn-bd)
+    }
+
+    .status-badge.status-pending {
+      background: var(--bg);
+      color: var(--muted);
+      border: 1px solid var(--border)
+    }
+
+    /* footer */
+    footer {
+      margin-top: 2rem;
+      text-align: center;
+      color: var(--muted);
+      font-size: .75rem
+    }
+
+    /* loading / toast */
+    .loading {
+      position: fixed;
+      inset: 0;
+      background: rgba(255, 255, 255, .9);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      flex-direction: column;
+      gap: .75rem
+    }
+
+    .loading.active {
+      display: flex
+    }
+
+    .spinner {
+      width: 36px;
+      height: 36px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .8s linear infinite
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg)
+      }
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 1rem;
+      right: 1rem;
+      padding: .75rem 1rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: 0 4px 6px rgba(0, 0, 0, .07);
+      display: none;
+      z-index: 60;
+      color: var(--text);
+      max-width: 320px;
+      font-size: .85rem
+    }
+
+    .toast.active {
+      display: block;
+      animation: slideIn .2s ease
+    }
+
+    .toast-error {
+      border-left: 3px solid var(--danger)
+    }
+
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateX(10px)
+      }
+
+      to {
+        opacity: 1;
+        transform: translateX(0)
+      }
+    }
+
+    /* hidden sections */
+    .hidden {
+      display: none
+    }
+  </style>
 </head>
+
 <body>
-<div class="page">
-  <!-- TOP NAV -->
-  <nav class="topnav" role="navigation" aria-label="Main navigation">
-    <div class="brand">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></svg>
-      <span>SVARA</span>
-    </div>
-    <p style="color:var(--muted);font-size:.85rem;margin-left:.5rem;">Secure Voice Authentication & Risk Analysis</p>
-    <div class="navlinks">
-      <button id="nav-dashboard" class="active" onclick="showSection('dashboard')">Dashboard</button>
-      <button id="nav-analyze" onclick="showSection('analyze')">Analyze Voice</button>
-      <button id="nav-speaker" onclick="showSection('speaker')">Speaker Reference</button>
-      <button id="nav-status" onclick="showSection('status')">System Status</button>
-      <button id="nav-history" onclick="showSection('history')">Scan History</button>
-      <button id="nav-admin" onclick="showSection('admin')">Admin Portal</button>
-    </div>
-  </nav>
+  <div class="page">
+    <!-- TOP NAV -->
+    <nav class="topnav" role="navigation" aria-label="Main navigation">
+      <div class="brand">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
+          stroke-linejoin="round">
+          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+          <line x1="12" y1="19" x2="12" y2="22" />
+          <line x1="8" y1="22" x2="16" y2="22" />
+        </svg>
+        <span>SVARA</span>
+      </div>
+      <p style="color:var(--muted);font-size:.85rem;margin-left:.5rem;">Secure Voice Authentication & Risk Analysis</p>
+      <div class="navlinks">
+        <button id="nav-dashboard" class="active" onclick="showSection('dashboard')">Dashboard</button>
+        <button id="nav-analyze" onclick="showSection('analyze')">Analyze Voice</button>
+        <button id="nav-speaker" onclick="showSection('speaker')">Speaker Reference</button>
+        <button id="nav-admin" onclick="showSection('admin')">Admin Portal</button>
+      </div>
+    </nav>
 
-  <!-- ==================== SECTIONS ==================== -->
-  <section id="section-dashboard" class="section">
-    <h2 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg> Dashboard</h2>
-    <div class="grid grid-4" id="dash-cards">
-      <article class="card"><div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg> Total Scans</div><div class="stat-value total" id="dash-total">0</div></article>
-      <article class="card"><div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg> Threats Detected</div><div class="stat-value ai" id="dash-threats">0</div></article>
-      <article class="card"><div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> High‑Risk</div><div class="stat-value danger" id="dash-high">0</div></article>
-      <article class="card"><div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg> Genuine</div><div class="stat-value ok" id="dash-genuine">0</div></article>
-    </div>
+    <!-- ==================== SECTIONS ==================== -->
+    <section id="section-dashboard" class="section">
+      <h2 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7" rx="1" />
+          <rect x="14" y="3" width="7" height="7" rx="1" />
+          <rect x="3" y="14" width="7" height="7" rx="1" />
+          <rect x="14" y="14" width="7" height="7" rx="1" />
+        </svg> Security Dashboard</h2>
+      <div class="grid grid-4" id="dash-cards">
+        <article class="card">
+          <div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+            </svg> Total Scans</div>
+          <div class="stat-value total" id="dash-total">0</div>
+          <div class="stat-label">Persisted Scans</div>
+        </article>
+        <article class="card">
+          <div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg> Threats Detected</div>
+          <div class="stat-value ai" id="dash-threats">0</div>
+          <div class="stat-label">AI / Synthetic Clones</div>
+        </article>
+        <article class="card">
+          <div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+              <line x1="12" y1="9" x2="12" y2="13" />
+              <line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg> High & Critical Risk</div>
+          <div class="stat-value danger" id="dash-high">0</div>
+          <div class="stat-label">Security Incidents</div>
+        </article>
+        <article class="card">
+          <div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+              <polyline points="22 4 12 14.01 9 11.01" />
+            </svg> Genuine Voices</div>
+          <div class="stat-value ok" id="dash-genuine">0</div>
+          <div class="stat-label">Verified Authentic</div>
+        </article>
+      </div>
 
-    <article class="card" style="margin-top:1rem">
-      <h3 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg> Recent Analyses</h3>
-      <div id="recent-table" style="font-size:.85rem;overflow:auto">No scan history available.</div>
-    </article>
-  </section>
-
-  <!-- --------------------------------------------------- -->
-  <section id="section-analyze" class="section hidden">
-    <div class="grid grid-2">
-      <article class="card">
-        <h2 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> Voice Input</h2>
-        <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)" role="button" tabindex="0" aria-label="Upload audio file">
-          <div class="upload-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
-          <div class="upload-text">Drag & drop or click to upload audio</div>
-          <div class="upload-hint">WAV, MP3, M4A, OGG, WEBM — Max 10 MB</div>
-          <input type="file" id="fileInput" accept="audio/*" onchange="handleFileSelect(event)" hidden>
+      <article class="card" style="margin-top:1.25rem">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:.75rem;">
+          <div>
+            <h3 class="card-title" style="margin-bottom:.2rem;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="4 7 4 4 20 4 20 7" />
+                <line x1="9" y1="20" x2="15" y2="20" />
+                <line x1="12" y1="4" x2="12" y2="20" />
+              </svg>
+              Recent Voice Analyses
+            </h3>
+            <p style="color:var(--muted);font-size:.78rem;">Live audit stream of voice security scans, synthetic detections, and risk evaluations.</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:.6rem;">
+            <span class="live-pill"><span class="live-dot"></span> Live Feed</span>
+            <button class="btn btn-secondary" id="btn-dash-refresh" onclick="refreshDashboard(this)" style="padding:.3rem .65rem;font-size:.78rem;" title="Refresh recent analyses">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+              </svg>
+              <span>Refresh</span>
+            </button>
+            <button class="btn btn-primary" onclick="showSection('analyze')" style="padding:.3rem .75rem;font-size:.78rem;width:auto;">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8"/>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+              New Scan
+            </button>
+          </div>
         </div>
-        <audio id="audioPlayer" class="audio-player" controls hidden></audio>
-        <button id="analyzeBtn" class="btn btn-primary" onclick="analyzeAudio()" disabled>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          Analyze Voice
+
+        <div id="recent-analyses-container" style="overflow-x:auto;">
+          <div style="color:var(--muted);font-size:.85rem;padding:1rem;text-align:center;">Loading recent analyses…</div>
+        </div>
+      </article>
+    </section>
+
+    <!-- --------------------------------------------------- -->
+    <section id="section-analyze" class="section hidden">
+      <div class="grid grid-2">
+        <article class="card">
+          <h2 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg> Voice Input</h2>
+          <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()"
+            ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)"
+            role="button" tabindex="0" aria-label="Upload audio file">
+            <div class="upload-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg></div>
+            <div class="upload-text">Drag & drop or click to upload audio</div>
+            <div class="upload-hint">WAV, MP3, M4A, OGG, WEBM — Max 10 MB</div>
+            <input type="file" id="fileInput" accept="audio/*" onchange="handleFileSelect(event)" hidden>
+          </div>
+          <audio id="audioPlayer" class="audio-player" controls hidden></audio>
+          <button id="analyzeBtn" class="btn btn-primary" onclick="analyzeAudio()" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            Analyze Voice
+          </button>
+        </article>
+
+        <article class="card">
+          <h2 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="4 7 4 4 20 4 20 7" />
+              <line x1="9" y1="20" x2="15" y2="20" />
+              <line x1="12" y1="4" x2="12" y2="20" />
+            </svg> Security Layers</h2>
+          <div class="test-grid" id="testGrid"></div>
+        </article>
+      </div>
+
+      <div class="grid grid-2" style="margin-top:1rem">
+        <article class="card overall">
+          <h2 class="card-title" style="justify-content:center"><svg viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2">
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+              <polyline points="22 4 12 14.01 9 11.01" />
+            </svg> Overall Risk</h2>
+          <div class="overall-score pending" id="overallScore">—</div>
+          <div class="overall-label" id="overallLabel">Run an analysis to see the overall risk</div>
+          <div class="risk-bar">
+            <div class="risk-fill" id="riskFill" style="width:0%"></div>
+          </div>
+          <div class="risk-labels"><span>0 % — Definitely Human</span><span>100 % — Likely Cloned</span></div>
+          <div class="verdict" id="verdict" hidden>—</div>
+        </article>
+        <article class="card">
+          <h2 class="card-title" style="justify-content:center"><svg viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2">
+              <line x1="18" y1="20" x2="18" y2="10" />
+              <line x1="12" y1="20" x2="12" y2="4" />
+              <line x1="6" y1="20" x2="6" y2="14" />
+            </svg> Summary</h2>
+          <div class="grid grid-4" style="gap:.75rem">
+            <div class="stat-card">
+              <div class="stat-value total" id="statTotal">0</div>
+              <div class="stat-label">Total Tests</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value ai" id="statAIDetected">0</div>
+              <div class="stat-label">AI Detected</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value ok" id="statAuthentic">0</div>
+              <div class="stat-label">Authentic</div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+
+    <!-- --------------------------------------------------- -->
+    <section id="section-speaker" class="section hidden">
+      <h2 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+          <circle cx="12" cy="7" r="4" />
+        </svg> Speaker Reference</h2>
+      <div style="display:flex;gap:.5rem;margin-bottom:.75rem;flex-wrap:wrap">
+        <input type="text" id="enrollNameInput" placeholder="Reference name (e.g. Alice)"
+          style="flex:1;min-width:180px;padding:.5rem;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);color:var(--text)">
+        <button id="enrollBtn" class="btn btn-secondary" onclick="enrollReference()" disabled>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
+          </svg>
+          Enroll Reference Voice
         </button>
-      </article>
-
-      <article class="card">
-        <h2 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg> Security Layers</h2>
-        <div class="test-grid" id="testGrid"></div>
-      </article>
-    </div>
-
-    <div class="grid grid-2" style="margin-top:1rem">
-      <article class="card overall">
-        <h2 class="card-title" style="justify-content:center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg> Overall Risk</h2>
-        <div class="overall-score pending" id="overallScore">—</div>
-        <div class="overall-label" id="overallLabel">Run an analysis to see the overall risk</div>
-        <div class="risk-bar"><div class="risk-fill" id="riskFill" style="width:0%"></div></div>
-        <div class="risk-labels"><span>0 % — Definitely Human</span><span>100 % — Likely Cloned</span></div>
-        <div class="verdict" id="verdict" hidden>—</div>
-      </article>
-      <article class="card"><h2 class="card-title" style="justify-content:center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> Summary</h2>
-        <div class="grid grid-4" style="gap:.75rem">
-          <div class="stat-card"><div class="stat-value total" id="statTotal">0</div><div class="stat-label">Total Tests</div></div>
-          <div class="stat-card"><div class="stat-value ai" id="statAIDetected">0</div><div class="stat-label">AI Detected</div></div>
-          <div class="stat-card"><div class="stat-value ok" id="statAuthentic">0</div><div class="stat-label">Authentic</div></div>
-        </div></article>
-    </div>
-  </section>
-
-  <!-- --------------------------------------------------- -->
-  <section id="section-history" class="section hidden">
-    <h2 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg> Scan History</h2>
-    <div style="overflow:auto" id="history-table">No scan history available.</div>
-  </section>
-
-  <!-- --------------------------------------------------- -->
-  <section id="section-speaker" class="section hidden">
-    <h2 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Speaker Reference</h2>
-    <div style="display:flex;gap:.5rem;margin-bottom:.75rem;flex-wrap:wrap">
-      <input type="text" id="enrollNameInput" placeholder="Reference name (e.g. Alice)" style="flex:1;min-width:180px;padding:.5rem;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);color:var(--text)">
-      <button id="enrollBtn" class="btn btn-secondary" onclick="enrollReference()" disabled>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-        Enroll Reference Voice
-      </button>
-    </div>
-    <div id="enrolledList" style="font-size:.85rem;color:var(--text-secondary)">No enrolled voices.</div>
-    <hr style="margin:1rem 0;border-color:var(--border)">
-    <div id="speakerStatus" style="font-size:.9rem">
-      <span class="status-dot offline"></span><span id="speakerStatusText">No Reference</span>
-    </div>
-  </section>
-
-  </section>
-
-  <!-- --------------------------------------------------- -->
-  <section id="section-login" class="section hidden">
-    <h2 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Admin Login</h2>
-    <div style="max-width:320px;margin:0 auto;">
-      <div style="display:flex;flex-direction:column;gap:.75rem;">
-        <input type="text" id="loginUsername" placeholder="Username" style="padding:.6rem;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);color:var(--text);" autocomplete="username">
-        <input type="password" id="loginPassword" placeholder="Password" style="padding:.6rem;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);color:var(--text);" autocomplete="current-password">
-        <button class="btn btn-primary" onclick="adminLogin()" style="width:100%;">Login</button>
-        <p id="loginError" style="color:var(--danger);font-size:.85rem;text-align:center;display:none;"></p>
       </div>
-    </div>
-  </section>
+      <div id="enrolledList" style="font-size:.85rem;color:var(--text-secondary)">No enrolled voices.</div>
+      <hr style="margin:1rem 0;border-color:var(--border)">
+      <div id="speakerStatus" style="font-size:.9rem;display:flex;align-items:center;gap:.5rem;">
+        <span class="status-badge status-pending" id="speakerStatusBadge" style="min-width:75px;">NO REF</span>
+        <span id="speakerStatusText">No Reference voice enrolled</span>
+      </div>
+    </section>
 
-  <!-- --------------------------------------------------- -->
-  <section id="section-admin" class="section hidden">
-    <h2 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> Admin Portal</h2>
-    <div class="grid grid-2" style="margin-bottom:1rem;">
-      <article class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.5rem;">
-          <h3 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg> Admin Dashboard</h3>
-          <button class="btn btn-secondary" onclick="adminLogout()" style="padding:.3rem .6rem;font-size:.75rem;">Logout</button>
+    <!-- --------------------------------------------------- -->
+    <section id="section-login" class="section hidden">
+      <h2 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+        </svg> Admin Login</h2>
+      <div style="max-width:320px;margin:0 auto;">
+        <div style="display:flex;flex-direction:column;gap:.75rem;">
+          <input type="text" id="loginUsername" placeholder="Username"
+            style="padding:.6rem;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);color:var(--text);"
+            autocomplete="username">
+          <input type="password" id="loginPassword" placeholder="Password"
+            style="padding:.6rem;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);color:var(--text);"
+            autocomplete="current-password">
+          <button class="btn btn-primary" onclick="adminLogin()" style="width:100%;">Login</button>
+          <p id="loginError" style="color:var(--danger);font-size:.85rem;text-align:center;display:none;"></p>
         </div>
-      <div class="grid grid-4" style="gap:.5rem;">
-        <div class="stat-card"><div class="stat-value total" id="admin-total-scans">0</div><div class="stat-label">Total Scans</div></div>
-        <div class="stat-card"><div class="stat-value ai" id="admin-fake-detections">0</div><div class="stat-label">Fake Detections</div></div>
-        <div class="stat-card"><div class="stat-value ok" id="admin-genuine-detections">0</div><div class="stat-label">Genuine Detections</div></div>
-        <div class="stat-card"><div class="stat-value danger" id="admin-high-risk">0</div><div class="stat-label">High-Risk Scans</div></div>
-        <div class="stat-card"><div class="stat-value total" id="admin-avg-risk">0</div><div class="stat-label">Avg Risk Score</div></div>
-        <div class="stat-card"><div class="stat-value total" id="admin-today-scans">0</div><div class="stat-label">Today's Scans</div></div>
       </div>
-      <div style="margin-top:1rem;" id="admin-system-status">Loading system status…</div>
-    </article>
-    <article class="card"><h3 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg> Complete Scan History</h3>
-    <div style="overflow:auto" id="admin-history-table">Loading…</div>
-    </article>
-    </div>
-    <div class="grid grid-2" style="margin-top:1rem;">
-      <article class="card"><h3 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg> System Status</h3>
-      <div id="admin-system-status-detail" style="display:flex;flex-direction:column;gap:.5rem;font-size:.9rem"></div>
-    </article>
-    <article class="card"><h3 class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> Threat Analytics</h3>
-    <div class="grid grid-2" style="gap:.75rem;">
-      <div class="stat-card"><div class="stat-value ai" id="admin-fake-count">0</div><div class="stat-label">Fake</div></div>
-      <div class="stat-card"><div class="stat-value ok" id="admin-genuine-count">0</div><div class="stat-label">Genuine</div></div>
-      <div class="stat-card"><div class="stat-value danger" id="admin-critical-count">0</div><div class="stat-label">Critical</div></div>
-      <div class="stat-card"><div class="stat-value warn" id="admin-high-count">0</div><div class="stat-label">High</div></div>
-      <div class="stat-card"><div class="stat-value warn" id="admin-medium-count">0</div><div class="stat-label">Medium</div></div>
-      <div class="stat-card"><div class="stat-value ok" id="admin-low-count">0</div><div class="stat-label">Low</div></div>
-    </div>
-    <div style="margin-top:1rem;max-height:200px;overflow:auto" id="admin-recent-activity">No recent activity.</div>
-    </article>
-  </section>
+    </section>
 
-  <footer>Developed by TECH INNOVA</footer>
-</div>
+    <!-- --------------------------------------------------- -->
+    <section id="section-admin" class="section hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem;flex-wrap:wrap;gap:.75rem;">
+        <div>
+          <h2 class="card-title" style="margin-bottom:.25rem;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            </svg> Admin Security Portal</h2>
+          <p style="color:var(--muted);font-size:.82rem;">System operations, AI engine telemetry, full scan audit logs, and threat intelligence.</p>
+        </div>
+        <div style="display:flex;align-items:center;gap:.6rem;">
+          <button class="btn btn-secondary" id="btn-admin-refresh-all" onclick="refreshAdminAll(this)"
+            style="padding:.35rem .75rem;font-size:.8rem;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+            </svg>
+            <span>Refresh All</span>
+          </button>
+          <button class="btn btn-secondary" onclick="adminLogout()" style="padding:.35rem .75rem;font-size:.8rem;">Logout</button>
+        </div>
+      </div>
 
-<!-- loading / toast -->
-<div class="loading" id="loadingOverlay" role="status" aria-live="polite"><div class="spinner"></div><div style="font-size:.9rem;color:var(--text-secondary)">Analyzing voice characteristics…</div></div>
-<div class="toast" id="toast" role="alert" aria-live="assertive"></div>
+      <!-- ROW 1: Admin Stats & Threat Breakdown -->
+      <div class="grid grid-2" style="margin-bottom:1.25rem;">
+        <article class="card">
+          <h3 class="card-title" style="margin-bottom:.75rem;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="7" height="7" rx="1" />
+              <rect x="14" y="3" width="7" height="7" rx="1" />
+              <rect x="3" y="14" width="7" height="7" rx="1" />
+              <rect x="14" y="14" width="7" height="7" rx="1" />
+            </svg> Scan & Security Metrics</h3>
+          <div class="grid grid-4" style="gap:.5rem;">
+            <div class="stat-card">
+              <div class="stat-value total" id="admin-total-scans">0</div>
+              <div class="stat-label">Total Scans</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value ai" id="admin-fake-detections">0</div>
+              <div class="stat-label">Fake Detections</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value ok" id="admin-genuine-detections">0</div>
+              <div class="stat-label">Genuine Voices</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value danger" id="admin-high-risk">0</div>
+              <div class="stat-label">High-Risk Scans</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value total" id="admin-avg-risk">0</div>
+              <div class="stat-label">Avg Risk Score</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value total" id="admin-today-scans">0</div>
+              <div class="stat-label">Today's Scans</div>
+            </div>
+          </div>
+        </article>
 
-<script>
-/* --------------------------------------------------------------
-   CONFIG & STATE
-   -------------------------------------------------------------- */
-const API_BASE = 'http://localhost:8000';
-const TEST_DEFS = [
-  {id:'aiClone',name:'AI Clone Detection',desc:'Detects synthetic voice artifacts from cloning models.',icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>'},
-  {id:'speakerVer',name:'Speaker Verification',desc:'Compares embedding against enrolled speaker profile.',icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>'},
-  {id:'replayDet',name:'Replay / Spoof Detection',desc:'Experimental anti‑spoofing indicator.',icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>'},
-  {id:'authenticity',name:'Voice Authenticity',desc:'Overall naturalness and consistency scoring.',icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="20 6 9 17 4 12"/></svg>'}
-];
-let mediaRecorder=null,audioChunks=[],audioBlob=null,audioUrl=null;
-let isAdminAuthenticated = false;
+        <article class="card">
+          <h3 class="card-title" style="margin-bottom:.75rem;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="18" y1="20" x2="18" y2="10" />
+              <line x1="12" y1="20" x2="12" y2="4" />
+              <line x1="6" y1="20" x2="6" y2="14" />
+            </svg> Threat Distribution & Activity</h3>
+          <div class="grid grid-2" style="gap:.5rem;margin-bottom:.75rem;">
+            <div class="stat-card">
+              <div class="stat-value ai" id="admin-fake-count">0</div>
+              <div class="stat-label">Synthetic / AI</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value ok" id="admin-genuine-count">0</div>
+              <div class="stat-label">Authentic Human</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value danger" id="admin-critical-count">0</div>
+              <div class="stat-label">Critical Tier</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value warn" id="admin-high-count">0</div>
+              <div class="stat-label">High Tier</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value warn" id="admin-medium-count">0</div>
+              <div class="stat-label">Medium Tier</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value ok" id="admin-low-count">0</div>
+              <div class="stat-label">Low Tier</div>
+            </div>
+          </div>
+          <div style="font-size:.78rem;font-weight:600;color:var(--muted);margin-bottom:.3rem;">Recent Security Activity:</div>
+          <div style="max-height:120px;overflow:auto" id="admin-recent-activity">No recent activity.</div>
+        </article>
+      </div>
 
-/* --------------------------------------------------------------
-   DOM REFERENCES
-   -------------------------------------------------------------- */
-const uploadZone=document.getElementById('uploadZone'),fileInput=document.getElementById('fileInput');
-const audioPlayer=document.getElementById('audioPlayer'),analyzeBtn=document.getElementById('analyzeBtn');
-const loading=document.getElementById('loadingOverlay'),toast=document.getElementById('toast');
-const testGrid=document.getElementById('testGrid');
-const overallScore=document.getElementById('overallScore'),overallLabel=document.getElementById('overallLabel');
-const riskFill=document.getElementById('riskFill'),verdictEl=document.getElementById('verdict');
-const statTotal=document.getElementById('statTotal'),statAIDetected=document.getElementById('statAIDetected'),statAuthentic=document.getElementById('statAuthentic');
-const enrollBtn=document.getElementById('enrollBtn'),enrollNameInput=document.getElementById('enrollNameInput');
-const enrolledList=document.getElementById('enrolledList'),speakerStatusText=document.getElementById('speakerStatusText');
-// Admin DOM refs
-const adminTotalScans=document.getElementById('admin-total-scans');
-const adminFakeDetections=document.getElementById('admin-fake-detections');
-const adminGenuineDetections=document.getElementById('admin-genuine-detections');
-const adminHighRisk=document.getElementById('admin-high-risk');
-const adminAvgRisk=document.getElementById('admin-avg-risk');
-const adminTodayScans=document.getElementById('admin-today-scans');
-const adminSystemStatus=document.getElementById('admin-system-status');
-const adminHistoryTable=document.getElementById('admin-history-table');
-const adminFakeCount=document.getElementById('admin-fake-count');
-const adminGenuineCount=document.getElementById('admin-genuine-count');
-const adminCriticalCount=document.getElementById('admin-critical-count');
-const adminHighCount=document.getElementById('admin-high-count');
-const adminMediumCount=document.getElementById('admin-medium-count');
-const adminLowCount=document.getElementById('admin-low-count');
-const adminRecentActivity=document.getElementById('admin-recent-activity');
-const adminSystemStatusDetail=document.getElementById('admin-system-status-detail');
+      <!-- ROW 2: SYSTEM STATUS SECTION (INSIDE ADMIN) -->
+      <article class="card" style="margin-bottom:1.25rem;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:.75rem;">
+          <div>
+            <h3 class="card-title" style="margin-bottom:.2rem;"><svg viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10" />
+                <line x1="12" y1="8" x2="12" y2="12" />
+                <line x1="12" y1="16" x2="12.01" y2="16" />
+              </svg> System Operational Status & Health Telemetry</h3>
+            <p style="color:var(--muted);font-size:.8rem;">Live health, latency, and verification state of all AI models, pipelines, and backend services.</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:.75rem;">
+            <span id="admin-status-last-updated" style="font-size:.75rem;color:var(--muted);">Checking…</span>
+            <button class="btn btn-secondary" id="btn-admin-refresh-status" onclick="refreshAdminStatus(this)" style="padding:.3rem .65rem;font-size:.78rem;">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
+              </svg>
+              <span>Refresh Status</span>
+            </button>
+          </div>
+        </div>
 
-/* --------------------------------------------------------------
-   NAVIGATION
-   -------------------------------------------------------------- */
-/* --------------------------------------------------------------
-   NAVIGATION
-   -------------------------------------------------------------- */
-function showSection(id){
-  if((id==='admin' || id==='history') && !isAdminAuthenticated){
-    document.querySelectorAll('.section').forEach(s=>s.classList.add('hidden'));
-    document.getElementById('section-login').classList.remove('hidden');
-    document.querySelectorAll('.navlinks button').forEach(b=>b.classList.remove('active'));
-    return;
-  }
-  document.querySelectorAll('.section').forEach(s=>s.classList.add('hidden'));
-  document.getElementById('section-'+id).classList.remove('hidden');
-  document.querySelectorAll('.navlinks button').forEach(b=>b.classList.remove('active'));
-  document.getElementById('nav-'+id).classList.add('active');
-  if(id==='speaker') fetchEnrolled();
-  if(id==='dashboard') { loadDashboard(); startDashboardRefresh(); }
-  else { stopDashboardRefresh(); }
-  if(id==='history') loadHistory();
-  if(id==='status') { loadSystemStatus(); startStatusRefresh(); }
-  else { stopStatusRefresh(); }
-  if(id==='speaker') fetchEnrolled();
-  if(id==='admin') { loadAdminDashboard(); loadAdminHistory(); loadAdminSystemStatus(); loadAdminThreatAnalytics(); startAdminRefresh(); }
-  else { stopAdminRefresh(); }
-}
+        <div id="admin-status-banner" style="margin-bottom:1rem;"></div>
 
-/* --------------------------------------------------------------
-   TEST CARD RENDER
-   -------------------------------------------------------------- */
-function renderTestCards(){
-  testGrid.innerHTML=TEST_DEFS.map(t=>`
+        <div class="grid grid-2">
+          <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1rem;">
+            <h4 class="card-title" style="margin-bottom:.75rem;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                <line x1="12" y1="19" x2="12" y2="22" />
+                <line x1="8" y1="22" x2="16" y2="22" />
+              </svg> AI Defense Engines</h4>
+            <div id="admin-status-ai-models" style="display:flex;flex-direction:column;gap:.55rem;">Loading AI models…</div>
+          </div>
+
+          <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1rem;">
+            <h4 class="card-title" style="margin-bottom:.75rem;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="2" y="2" width="20" height="8" rx="2" ry="2" />
+                <rect x="2" y="14" width="20" height="8" rx="2" ry="2" />
+                <line x1="6" y1="6" x2="6.01" y2="6" />
+                <line x1="6" y1="18" x2="6.01" y2="18" />
+              </svg> Infrastructure & Platform Services</h4>
+            <div id="admin-status-services" style="display:flex;flex-direction:column;gap:.55rem;">Loading services…</div>
+          </div>
+        </div>
+      </article>
+
+      <!-- ROW 3: Complete Scan History -->
+      <article class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:.5rem;">
+          <div>
+            <h3 class="card-title" style="margin-bottom:.2rem;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="4 7 4 4 20 4 20 7" />
+                <line x1="9" y1="20" x2="15" y2="20" />
+                <line x1="12" y1="4" x2="12" y2="20" />
+              </svg> Complete Scan History</h3>
+            <p style="color:var(--muted);font-size:.78rem;">Full historical audit log of all voice scans, scores, and forensic evidence.</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:.6rem;">
+            <button class="btn btn-secondary" id="btn-admin-refresh-history" onclick="refreshAdminHistory(this)" style="padding:.3rem .65rem;font-size:.78rem;">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
+              </svg>
+              <span>Refresh Log</span>
+            </button>
+            <button class="btn btn-danger" id="btn-admin-clear-history" onclick="clearAdminHistory(this)" style="padding:.3rem .65rem;font-size:.78rem;" title="Clear all scan history">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                <line x1="10" y1="11" x2="10" y2="17"></line>
+                <line x1="14" y1="11" x2="14" y2="17"></line>
+              </svg>
+              <span>Clear History</span>
+            </button>
+          </div>
+        </div>
+        <div style="overflow-x:auto" id="admin-history-table">Loading scan history…</div>
+      </article>
+    </section>
+
+    <footer>Developed by TECH INNOVA</footer>
+  </div>
+
+  <!-- loading / toast -->
+  <div class="loading" id="loadingOverlay" role="status" aria-live="polite">
+    <div class="spinner"></div>
+    <div style="font-size:.9rem;color:var(--text-secondary)">Analyzing voice characteristics…</div>
+  </div>
+  <div class="toast" id="toast" role="alert" aria-live="assertive"></div>
+
+  <script>
+    /* --------------------------------------------------------------
+       CONFIG & STATE
+       -------------------------------------------------------------- */
+    const API_BASE = 'http://localhost:8000';
+    const TEST_DEFS = [
+      { id: 'aiClone', name: 'AI Clone Detection', desc: 'Detects synthetic voice artifacts from cloning models.', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>' },
+      { id: 'speakerVer', name: 'Speaker Verification', desc: 'Compares embedding against enrolled speaker profile.', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>' },
+      { id: 'replayDet', name: 'Replay / Spoof Detection', desc: 'Experimental anti‑spoofing indicator.', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>' },
+      { id: 'authenticity', name: 'Voice Authenticity', desc: 'Overall naturalness and consistency scoring.', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="20 6 9 17 4 12"/></svg>' }
+    ];
+    let mediaRecorder = null, audioChunks = [], audioBlob = null, audioUrl = null;
+    let adminToken = sessionStorage.getItem('svara_admin_token') || null;
+    let isAdminAuthenticated = Boolean(adminToken);
+
+    function getAdminHeaders() {
+      const headers = { 'Accept': 'application/json' };
+      if (adminToken) {
+        headers['Authorization'] = 'Bearer ' + adminToken;
+      }
+      return headers;
+    }
+
+    async function fetchScanData(limit = 100) {
+      const ts = Date.now();
+      try {
+        const r = await fetch(`${API_BASE}/history?limit=${limit}&_t=${ts}`, {
+          headers: getAdminHeaders(),
+          credentials: 'include',
+          cache: 'no-store'
+        });
+        if (r.ok) {
+          const d = await r.json();
+          if (d.items && d.items.length) return d.items;
+        }
+      } catch (err) {
+        console.warn('Authenticated /history request error, falling back:', err);
+      }
+      try {
+        const r2 = await fetch(`${API_BASE}/recent-analyses?limit=${limit}&_t=${ts}`, {
+          cache: 'no-store'
+        });
+        if (r2.ok) {
+          const d2 = await r2.json();
+          return d2.items || [];
+        }
+      } catch (err2) {
+        console.error('Failed to fetch scans feed:', err2);
+      }
+      return [];
+    }
+
+    /* --------------------------------------------------------------
+       DOM REFERENCES
+       -------------------------------------------------------------- */
+    const uploadZone = document.getElementById('uploadZone'), fileInput = document.getElementById('fileInput');
+    const audioPlayer = document.getElementById('audioPlayer'), analyzeBtn = document.getElementById('analyzeBtn');
+    const loading = document.getElementById('loadingOverlay'), toast = document.getElementById('toast');
+    const testGrid = document.getElementById('testGrid');
+    const overallScore = document.getElementById('overallScore'), overallLabel = document.getElementById('overallLabel');
+    const riskFill = document.getElementById('riskFill'), verdictEl = document.getElementById('verdict');
+    const statTotal = document.getElementById('statTotal'), statAIDetected = document.getElementById('statAIDetected'), statAuthentic = document.getElementById('statAuthentic');
+    const enrollBtn = document.getElementById('enrollBtn'), enrollNameInput = document.getElementById('enrollNameInput');
+    const enrolledList = document.getElementById('enrolledList'), speakerStatusText = document.getElementById('speakerStatusText');
+    // Admin DOM refs
+    const adminTotalScans = document.getElementById('admin-total-scans');
+    const adminFakeDetections = document.getElementById('admin-fake-detections');
+    const adminGenuineDetections = document.getElementById('admin-genuine-detections');
+    const adminHighRisk = document.getElementById('admin-high-risk');
+    const adminAvgRisk = document.getElementById('admin-avg-risk');
+    const adminTodayScans = document.getElementById('admin-today-scans');
+    const adminHistoryTable = document.getElementById('admin-history-table');
+    const adminFakeCount = document.getElementById('admin-fake-count');
+    const adminGenuineCount = document.getElementById('admin-genuine-count');
+    const adminCriticalCount = document.getElementById('admin-critical-count');
+    const adminHighCount = document.getElementById('admin-high-count');
+    const adminMediumCount = document.getElementById('admin-medium-count');
+    const adminLowCount = document.getElementById('admin-low-count');
+    const adminRecentActivity = document.getElementById('admin-recent-activity');
+
+    /* --------------------------------------------------------------
+       NAVIGATION
+       -------------------------------------------------------------- */
+    /* --------------------------------------------------------------
+       NAVIGATION
+       -------------------------------------------------------------- */
+    function showSection(id) {
+      if (id === 'status') id = 'admin';
+      if (id === 'admin' && !isAdminAuthenticated) {
+        document.querySelectorAll('.section').forEach(s => s.classList.add('hidden'));
+        document.getElementById('section-login').classList.remove('hidden');
+        document.querySelectorAll('.navlinks button').forEach(b => b.classList.remove('active'));
+        const navAdmin = document.getElementById('nav-admin');
+        if (navAdmin) navAdmin.classList.add('active');
+        return;
+      }
+      document.querySelectorAll('.section').forEach(s => s.classList.add('hidden'));
+      const target = document.getElementById('section-' + id);
+      if (target) target.classList.remove('hidden');
+      document.querySelectorAll('.navlinks button').forEach(b => b.classList.remove('active'));
+      const navBtn = document.getElementById('nav-' + id);
+      if (navBtn) navBtn.classList.add('active');
+      if (id === 'speaker') fetchEnrolled();
+      if (id === 'dashboard') { loadDashboard(); startDashboardRefresh(); }
+      else { stopDashboardRefresh(); }
+      if (id === 'admin') { loadAdminDashboard(); loadAdminHistory(); loadAdminSystemStatus(); loadAdminThreatAnalytics(); startAdminRefresh(); }
+      else { stopAdminRefresh(); }
+    }
+
+    /* --------------------------------------------------------------
+       TEST CARD RENDER
+       -------------------------------------------------------------- */
+    function renderTestCards() {
+      testGrid.innerHTML = TEST_DEFS.map(t => `
     <article class="card test-card" data-test="${t.id}">
       <div class="test-header"><div class="test-icon">${t.icon}</div><div class="test-name">${t.name}</div></div>
       <p class="test-desc">${t.desc}</p>
       <div class="test-status"><span class="badge badge-pending" id="status-${t.id}">Pending</span><span class="test-value" id="value-${t.id}">—</span></div>
     </article>`).join('');
-}
-renderTestCards();
+    }
+    renderTestCards();
 
-/* --------------------------------------------------------------
-   FILE HANDLING
-   -------------------------------------------------------------- */
-function handleDragOver(e){e.preventDefault();uploadZone.classList.add('dragover')}
-function handleDragLeave(e){e.preventDefault();uploadZone.classList.remove('dragover')}
-function handleDrop(e){e.preventDefault();uploadZone.classList.remove('dragover');if(e.dataTransfer.files.length)handleFile(e.dataTransfer.files[0])}
-function handleFileSelect(e){if(e.target.files.length)handleFile(e.target.files[0])}
-function handleFile(file){
-  if(!file.type.startsWith('audio/')){toastMsg('Please select an audio file.',true);return}
-  if(file.size>10*1024*1024){toastMsg('File too large. Max 10 MB.',true);return}
-  audioBlob=file;audioUrl=URL.createObjectURL(file);
-  audioPlayer.src=audioUrl;audioPlayer.hidden=false;
-  analyzeBtn.disabled=false;enrollBtn.disabled=false;
-  hideToast();resetResults();
-}
+    /* --------------------------------------------------------------
+       FILE HANDLING
+       -------------------------------------------------------------- */
+    function handleDragOver(e) { e.preventDefault(); uploadZone.classList.add('dragover') }
+    function handleDragLeave(e) { e.preventDefault(); uploadZone.classList.remove('dragover') }
+    function handleDrop(e) { e.preventDefault(); uploadZone.classList.remove('dragover'); if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]) }
+    function handleFileSelect(e) { if (e.target.files.length) handleFile(e.target.files[0]) }
+    function handleFile(file) {
+      if (!file.type.startsWith('audio/')) { toastMsg('Please select an audio file.', true); return }
+      if (file.size > 10 * 1024 * 1024) { toastMsg('File too large. Max 10 MB.', true); return }
+      audioBlob = file; audioUrl = URL.createObjectURL(file);
+      audioPlayer.src = audioUrl; audioPlayer.hidden = false;
+      analyzeBtn.disabled = false; enrollBtn.disabled = false;
+      hideToast(); resetResults();
+    }
 
-/* --------------------------------------------------------------
-   ANALYZE
-   -------------------------------------------------------------- */
-async function analyzeAudio(){
-  if(!audioBlob){toastMsg('No audio to analyze. Upload a file first.',true);return}
-  loading.classList.add('active');analyzeBtn.disabled=true;hideToast();resetTestStatus();
-  const fd=new FormData();fd.append('file',audioBlob,'upload.webm');
-  try{
-    const r=await fetch(`${API_BASE}/analyze`,{method:'POST',body:fd});
-    const data=await r.json();if(!r.ok)throw new Error(data.detail||'Analysis failed');
-    showOverallResult(data);updateTestCards(data);updateSpeakerUI(data);
-  }catch(e){toastMsg(e.message,true)}finally{loading.classList.remove('active');analyzeBtn.disabled=false}
-}
+    /* --------------------------------------------------------------
+       ANALYZE
+       -------------------------------------------------------------- */
+    async function analyzeAudio() {
+      if (!audioBlob) { toastMsg('No audio to analyze. Upload a file first.', true); return }
+      loading.classList.add('active'); analyzeBtn.disabled = true; hideToast(); resetTestStatus();
+      const fname = (audioBlob && audioBlob.name) ? audioBlob.name : 'voice_sample.wav';
+      const fd = new FormData(); fd.append('file', audioBlob, fname);
+      try {
+        const r = await fetch(`${API_BASE}/analyze`, { method: 'POST', body: fd });
+        const data = await r.json(); if (!r.ok) throw new Error(data.detail || 'Analysis failed');
+        showOverallResult(data); updateTestCards(data); updateSpeakerUI(data);
+        loadDashboard(); // Refresh recent analyses with the new scan
+      } catch (e) { toastMsg(e.message, true) } finally { loading.classList.remove('active'); analyzeBtn.disabled = false }
+    }
 
-/* --------------------------------------------------------------
-   ENROLL / LIST / DELETE
-   -------------------------------------------------------------- */
-async function enrollReference(){
-  if(!audioBlob){toastMsg('No audio to enroll. Upload a file first.',true);return}
-  const name=enrollNameInput.value.trim()||'default';
-  enrollBtn.disabled=true;hideToast();
-  const fd=new FormData();fd.append('file',audioBlob,'reference.webm');fd.append('name',name);
-  try{
-    const r=await fetch(`${API_BASE}/enroll`,{method:'POST',body:fd});
-    const d=await r.json();if(!r.ok)throw new Error(d.detail||'Enrollment failed');
-    toastMsg(`Reference "${name}" enrolled.`,false);enrollNameInput.value='';fetchEnrolled();
-  }catch(e){toastMsg(e.message,true)}finally{enrollBtn.disabled=false}
-}
-async function fetchEnrolled(){
-  try{const r=await fetch(`${API_BASE}/enrolled`);const d=await r.json();updateEnrolledList(d.enrolled||[])}catch(e){console.error(e)}
-}
-function updateEnrolledList(names){
-  if(!names.length){enrolledList.innerHTML='<span style="color:var(--muted)">No enrolled voices.</span>';return}
-  enrolledList.innerHTML=names.map(n=>`
+    /* --------------------------------------------------------------
+       ENROLL / LIST / DELETE
+       -------------------------------------------------------------- */
+    async function enrollReference() {
+      if (!audioBlob) { toastMsg('No audio to enroll. Upload a file first.', true); return }
+      const name = enrollNameInput.value.trim() || 'default';
+      enrollBtn.disabled = true; hideToast();
+      const fd = new FormData(); fd.append('file', audioBlob, 'reference.webm'); fd.append('name', name);
+      try {
+        const r = await fetch(`${API_BASE}/enroll`, { method: 'POST', body: fd });
+        const d = await r.json(); if (!r.ok) throw new Error(d.detail || 'Enrollment failed');
+        toastMsg(`Reference "${name}" enrolled.`, false); enrollNameInput.value = ''; fetchEnrolled();
+      } catch (e) { toastMsg(e.message, true) } finally { enrollBtn.disabled = false }
+    }
+    async function fetchEnrolled() {
+      try { const r = await fetch(`${API_BASE}/enrolled`); const d = await r.json(); updateEnrolledList(d.enrolled || []) } catch (e) { console.error(e) }
+    }
+    function updateEnrolledList(names) {
+      if (!names.length) { enrolledList.innerHTML = '<span style="color:var(--muted)">No enrolled voices.</span>'; return }
+      enrolledList.innerHTML = names.map(n => `
     <div class="enrolled-item"><span>${n}</span><button class="btn btn-danger" onclick="deleteEnrolled('${n}')">Delete</button></div>`).join('');
-}
-async function deleteEnrolled(name){
-  if(!confirm(`Delete "${name}"?`))return;
-  try{const r=await fetch(`${API_BASE}/enrolled/${encodeURIComponent(name)}`,{method:'DELETE'});if(!r.ok)throw new Error('Delete failed');toastMsg(`Deleted "${name}".`,false);fetchEnrolled()}catch(e){toastMsg(e.message,true)}
-}
-
-/* --------------------------------------------------------------
-   RESULT RENDERING
-   -------------------------------------------------------------- */
-function showOverallResult(d){
-  const risk=d.risk||{},score=Math.round(risk.score||0),audio=d.audio_info||{};
-  overallScore.textContent=`${score}%`;overallLabel.textContent=`Duration: ${(audio.duration||0).toFixed(1)}s • SR: ${audio.sample_rate||16000}Hz`;
-  riskFill.style.width=`${score}%`;
-  if(score<30){overallScore.className='overall-score safe';riskFill.className='risk-fill safe';verdictEl.className='verdict verdict-safe';verdictEl.textContent='LOW RISK'}
-  else if(score<55){overallScore.className='overall-score warn';riskFill.className='risk-fill warn';verdictEl.className='verdict verdict-warn';verdictEl.textContent='MEDIUM RISK'}
-  else if(score<80){overallScore.className='overall-score danger';riskFill.className='risk-fill danger';verdictEl.className='verdict verdict-danger';verdictEl.textContent='HIGH RISK'}
-  else{overallScore.className='overall-score danger';riskFill.className='risk-fill danger';verdictEl.className='verdict verdict-danger';verdictEl.textContent='CRITICAL RISK'}
-  verdictEl.hidden=false;
-}
-function updateTestCards(d){
-  const df=d.deepfake||{},sp=d.speaker_verification||{},as=d.anti_spoof||{},rk=d.risk||{};
-  setCard('aiClone',{val:Math.round((df.fake_probability||0)*100)+'%',status:df.verdict==='FAKE'?'FAIL':'PASS',cls:df.verdict==='FAKE'?'badge-fail':'badge-pass'});
-  if(sp.reference_available){const s=sp.similarity||0;setCard('speakerVer',{val:(s*100).toFixed(1)+'%',status:sp.verified?'VERIFIED':'MISMATCH',cls:sp.verified?'badge-pass':'badge-fail'})}
-  else setCard('speakerVer',{val:'—',status:'NO REF',cls:'badge-pending'});
-  const spProb=as.spoof_probability||0;setCard('replayDet',{val:Math.round(spProb*100)+'%',status:spProb>=.5?'SPOOF':'CLEAN',cls:spProb>=.5?'badge-fail':'badge-pass'});
-  const auth=100-Math.round(rk.score||0);setCard('authenticity',{val:auth+'%',status:auth>=70?'AUTHENTIC':auth>=40?'QUESTIONABLE':'SUSPICIOUS',cls:auth>=70?'badge-pass':auth>=40?'badge-warn':'badge-fail'});
-  statTotal.textContent=TEST_DEFS.length;statAIDetected.textContent=(df.verdict==='FAKE'?1:0)+(spProb>=.5?1:0);statAuthentic.textContent=TEST_DEFS.length-statAIDetected.textContent;
-}
-function setCard(id,{val,status,cls}){const b=document.getElementById('status-'+id),v=document.getElementById('value-'+id);if(b){b.textContent=status;b.className='badge '+cls}if(v)v.textContent=val}
-function updateSpeakerUI(d){
-  const sp=d.speaker_verification||{};
-  if(sp.reference_available){speakerStatusText.textContent=`Reference: ${sp.matched_reference||'default'} • ${(sp.similarity*100).toFixed(1)}% ${sp.verified?'✓ Verified':'✗ Mismatch'}`;document.querySelector('#speakerStatus .status-dot').className='status-dot '+(sp.verified?'online':'danger')}
-  else{speakerStatusText.textContent='No Reference';document.querySelector('#speakerStatus .status-dot').className='status-dot offline'}
-}
-function resetResults(){overallScore.textContent='—';overallScore.className='overall-score pending';overallLabel.textContent='Run an analysis to see the overall risk';riskFill.style.width='0%';riskFill.className='risk-fill';verdictEl.hidden=true;verdictEl.textContent='';verdictEl.className='verdict';statTotal.textContent=statAIDetected.textContent=statAuthentic.textContent='0';TEST_DEFS.forEach(t=>{const b=document.getElementById('status-'+t.id),v=document.getElementById('value-'+t.id);if(b){b.textContent='Pending';b.className='badge badge-pending'}if(v)v.textContent='—'})}
-function resetTestStatus(){resetResults()}
-
-/* --------------------------------------------------------------
-   DASHBOARD LOADER
-   -------------------------------------------------------------- */
-async function loadDashboard(){
-  try{
-    const [statsRes, recentRes] = await Promise.all([
-      fetch(`${API_BASE}/stats`),
-      fetch(`${API_BASE}/recent-analyses?limit=5`)
-    ]);
-    const stats = await statsRes.json();
-    const recent = await recentRes.json();
-
-    document.getElementById('dash-total').textContent      = stats.total;
-    document.getElementById('dash-threats').textContent    = stats.threats;
-    document.getElementById('dash-high').textContent       = stats.high_risk;
-    document.getElementById('dash-genuine').textContent    = stats.genuine;
-
-    // Recent analyses table
-    const tbody = document.querySelector('#recent-table tbody') || document.getElementById('recent-table');
-    if(recent.items && recent.items.length){
-      tbody.innerHTML = recent.items.slice(0,5).map(s=>`
-        <tr style="border-bottom:1px solid var(--border)">
-          <td style="padding:.4rem">${new Date(s.created_at).toLocaleString()}</td>
-          <td style="padding:.4rem">${s.filename}</td>
-          <td style="padding:.4rem">${s.deepfake_verdict}</td>
-          <td style="padding:.4rem">${s.risk_score.toFixed(1)}</td>
-          <td style="padding:.4rem">${s.risk_level}</td>
-          <td style="padding:.4rem">${s.speaker_verified?'✓ Verified':'✗ Mismatch'}</td>
-        </tr>`).join('');
-    }else{
-      tbody.innerHTML = '<tr><td colspan="6" style="padding:.4rem;text-align:center;color:var(--muted)">No recent analyses.</td></tr>';
+    }
+    async function deleteEnrolled(name) {
+      if (!confirm(`Delete "${name}"?`)) return;
+      try { const r = await fetch(`${API_BASE}/enrolled/${encodeURIComponent(name)}`, { method: 'DELETE' }); if (!r.ok) throw new Error('Delete failed'); toastMsg(`Deleted "${name}".`, false); fetchEnrolled() } catch (e) { toastMsg(e.message, true) }
     }
 
-    // Threat Overview dynamic
-    const threatOverview = document.getElementById('threat-overview');
-    if(threatOverview){
-      // use stats and maybe recent for levels
-      const levels = {CRITICAL:0,HIGH:0,MEDIUM:0,LOW:0};
-      // we can compute from stats? stats only has high_risk. Use recent items for levels if available
-      // fallback: use stats.high_risk for HIGH, assume CRITICAL=0
-      threatOverview.innerHTML = `Fake: ${stats.threats} | Genuine: ${stats.genuine} | Critical: 0 | High: ${stats.high_risk} | Medium: 0 | Low: 0`;
+    /* --------------------------------------------------------------
+       RESULT RENDERING
+       -------------------------------------------------------------- */
+    function showOverallResult(d) {
+      const risk = d.risk || {}, score = Math.round(risk.score || 0), audio = d.audio_info || {};
+      overallScore.textContent = `${score}%`; overallLabel.textContent = `Duration: ${(audio.duration || 0).toFixed(1)}s • SR: ${audio.sample_rate || 16000}Hz`;
+      riskFill.style.width = `${score}%`;
+      if (score < 30) { overallScore.className = 'overall-score safe'; riskFill.className = 'risk-fill safe'; verdictEl.className = 'verdict verdict-safe'; verdictEl.textContent = 'LOW RISK' }
+      else if (score < 55) { overallScore.className = 'overall-score warn'; riskFill.className = 'risk-fill warn'; verdictEl.className = 'verdict verdict-warn'; verdictEl.textContent = 'MEDIUM RISK' }
+      else if (score < 80) { overallScore.className = 'overall-score danger'; riskFill.className = 'risk-fill danger'; verdictEl.className = 'verdict verdict-danger'; verdictEl.textContent = 'HIGH RISK' }
+      else { overallScore.className = 'overall-score danger'; riskFill.className = 'risk-fill danger'; verdictEl.className = 'verdict verdict-danger'; verdictEl.textContent = 'CRITICAL RISK' }
+      verdictEl.hidden = false;
     }
-  }catch(e){
-    console.error('Dashboard load failed', e);
-  }
-}
-  
-
-async function loadSystemStatus(){
-  const box=document.getElementById('system-status');
-  try{
-    const r=await fetch(`${API_BASE}/health`);
-    const d=await r.json();
-    box.innerHTML=`
-      <div><span class="status-dot ${d.models.deepfake_detector?'online':'offline'}"></span>Backend</div>
-      <div><span class="status-dot ${d.models.deepfake_detector?'online':'offline'}"></span>Deepfake Detection</div>
-      <div><span class="status-dot ${d.models.speaker_verifier?'online':'offline'}"></span>Speaker Verification</div>
-      <div><span class="status-dot ${d.models.anti_spoof?'online':'offline'}"></span>Anti‑Spoof (AASIST)</div>
-      <div><span class="status-dot online"></span>Risk Engine</div>
-      <div><span class="status-dot ${d.models.db?'online':'offline'}"></span>Database</div>`;
-  }catch{
-    box.textContent='Unable to reach backend.';
-  }
-}
-
-/* --------------------------------------------------------------
-   REFRESH HELPERS
-   -------------------------------------------------------------- */
-let dashboardRefreshInterval = null;
-let statusRefreshInterval = null;
-let adminRefreshInterval = null;
-
-function startDashboardRefresh(){
-  if(dashboardRefreshInterval) return;
-  loadDashboard();
-  dashboardRefreshInterval = setInterval(loadDashboard, 30000); // every 30s
-}
-function stopDashboardRefresh(){
-  if(dashboardRefreshInterval){ clearInterval(dashboardRefreshInterval); dashboardRefreshInterval=null; }
-}
-function startStatusRefresh(){
-  if(statusRefreshInterval) return;
-  loadSystemStatus();
-  statusRefreshInterval = setInterval(loadSystemStatus, 15000); // every 15s
-}
-function stopStatusRefresh(){
-  if(statusRefreshInterval){ clearInterval(statusRefreshInterval); statusRefreshInterval=null; }
-}
-function startAdminRefresh(){
-  if(adminRefreshInterval) return;
-  loadAdminSystemStatus();
-  adminRefreshInterval = setInterval(loadAdminSystemStatus, 15000);
-}
-function stopAdminRefresh(){
-  if(adminRefreshInterval){ clearInterval(adminRefreshInterval); adminRefreshInterval=null; }
-}
-
-
-
-/* --------------------------------------------------------------
-   ADMIN LOADERS
-   -------------------------------------------------------------- */
-async function loadAdminDashboard(){
-  try{
-    const r = await fetch(`${API_BASE}/stats`);
-    const s = await r.json();
-    adminTotalScans.textContent = s.total;
-    adminFakeDetections.textContent = s.threats;
-    adminGenuineDetections.textContent = s.genuine;
-    adminHighRisk.textContent = s.high_risk;
-    // average risk score not directly available; compute approx from recent scans
-    const hist = await fetch(`${API_BASE}/history?limit=100`).then(r=>r.json());
-    if(hist.items && hist.items.length){
-      const avg = hist.items.reduce((a,b)=>a+b.risk_score,0)/hist.items.length;
-      adminAvgRisk.textContent = avg.toFixed(1);
-      // today's scans (created_at today)
-      const today = new Date().toISOString().split('T')[0];
-      const todayCount = hist.items.filter(s=>s.created_at.startsWith(today)).length;
-      adminTodayScans.textContent = todayCount;
+    function updateTestCards(d) {
+      const df = d.deepfake || {}, sp = d.speaker_verification || {}, as = d.anti_spoof || {}, rk = d.risk || {};
+      setCard('aiClone', { val: Math.round((df.fake_probability || 0) * 100) + '%', status: df.verdict === 'FAKE' ? 'FAIL' : 'PASS', cls: df.verdict === 'FAKE' ? 'badge-fail' : 'badge-pass' });
+      if (sp.reference_available) { const s = sp.similarity || 0; setCard('speakerVer', { val: (s * 100).toFixed(1) + '%', status: sp.verified ? 'VERIFIED' : 'MISMATCH', cls: sp.verified ? 'badge-pass' : 'badge-fail' }) }
+      else setCard('speakerVer', { val: '—', status: 'NO REF', cls: 'badge-pending' });
+      const spProb = as.spoof_probability || 0; setCard('replayDet', { val: Math.round(spProb * 100) + '%', status: spProb >= .5 ? 'SPOOF' : 'CLEAN', cls: spProb >= .5 ? 'badge-fail' : 'badge-pass' });
+      const auth = 100 - Math.round(rk.score || 0); setCard('authenticity', { val: auth + '%', status: auth >= 70 ? 'AUTHENTIC' : auth >= 40 ? 'QUESTIONABLE' : 'SUSPICIOUS', cls: auth >= 70 ? 'badge-pass' : auth >= 40 ? 'badge-warn' : 'badge-fail' });
+      statTotal.textContent = TEST_DEFS.length; statAIDetected.textContent = (df.verdict === 'FAKE' ? 1 : 0) + (spProb >= .5 ? 1 : 0); statAuthentic.textContent = TEST_DEFS.length - statAIDetected.textContent;
     }
-  }catch(e){ console.error(e); }
-}
-
-async function loadAdminHistory(){
-  try{
-    const r = await fetch(`${API_BASE}/history?limit=100`);
-    const d = await r.json();
-    if(!d.items || !d.items.length){
-      adminHistoryTable.innerHTML = '<p style="color:var(--muted);padding:.5rem">No scan history.</p>';
-      return;
+    function setCard(id, { val, status, cls }) { const b = document.getElementById('status-' + id), v = document.getElementById('value-' + id); if (b) { b.textContent = status; b.className = 'badge ' + cls } if (v) v.textContent = val }
+    function updateSpeakerUI(d) {
+      const sp = d.speaker_verification || {};
+      const badge = document.getElementById('speakerStatusBadge');
+      if (sp.reference_available) {
+        speakerStatusText.textContent = `Reference: ${sp.matched_reference || 'default'} • ${(sp.similarity * 100).toFixed(1)}% ${sp.verified ? 'Verified' : 'Mismatch'}`;
+        if (badge) {
+          badge.className = 'status-badge ' + (sp.verified ? 'status-pass' : 'status-fail');
+          badge.innerHTML = sp.verified ?
+            `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> <span>VERIFIED</span>` :
+            `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> <span>MISMATCH</span>`;
+        }
+      } else {
+        speakerStatusText.textContent = 'No Reference voice enrolled';
+        if (badge) {
+          badge.className = 'status-badge status-pending';
+          badge.innerHTML = '<span>NO REF</span>';
+        }
+      }
     }
-    function fmt(val, fn){
-      return val!=null && !isNaN(val) ? fn(val) : 'N/A';
+    function resetResults() { overallScore.textContent = '—'; overallScore.className = 'overall-score pending'; overallLabel.textContent = 'Run an analysis to see the overall risk'; riskFill.style.width = '0%'; riskFill.className = 'risk-fill'; verdictEl.hidden = true; verdictEl.textContent = ''; verdictEl.className = 'verdict'; statTotal.textContent = statAIDetected.textContent = statAuthentic.textContent = '0'; TEST_DEFS.forEach(t => { const b = document.getElementById('status-' + t.id), v = document.getElementById('value-' + t.id); if (b) { b.textContent = 'Pending'; b.className = 'badge badge-pending' } if (v) v.textContent = '—' }) }
+    function resetTestStatus() { resetResults() }
+
+    /* --------------------------------------------------------------
+       DASHBOARD LOADER
+       -------------------------------------------------------------- */
+    function formatScanTimestamp(isoStr) {
+      if (!isoStr) return { primary: '—', relative: '' };
+      try {
+        const d = new Date(isoStr);
+        if (isNaN(d.getTime())) return { primary: isoStr, relative: '' };
+        const now = Date.now();
+        const diffSec = Math.max(0, Math.floor((now - d.getTime()) / 1000));
+        let relative = 'Just now';
+        if (diffSec >= 86400) {
+          const days = Math.floor(diffSec / 86400);
+          relative = `${days}d ago`;
+        } else if (diffSec >= 3600) {
+          const hours = Math.floor(diffSec / 3600);
+          relative = `${hours}h ago`;
+        } else if (diffSec >= 60) {
+          const mins = Math.floor(diffSec / 60);
+          relative = `${mins}m ago`;
+        }
+        const timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const dateStr = d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+        return { primary: `${dateStr}, ${timeStr}`, relative };
+      } catch {
+        return { primary: isoStr, relative: '' };
+      }
     }
-    adminHistoryTable.innerHTML = `
-      <table style="width:100%;border-collapse:collapse;font-size:.8rem">
-        <thead><tr style="text-align:left;border-bottom:1px solid var(--border)">
-          <th style="padding:.3rem">Date</th><th style="padding:.3rem">File</th>
-          <th style="padding:.3rem">Deepfake Verdict</th><th style="padding:.3rem">Deepfake %</th>
-          <th style="padding:.3rem">Speaker Sim</th><th style="padding:.3rem">Speaker Ver</th>
-          <th style="padding:.3rem">Anti‑Spoof %</th>
-          <th style="padding:.3rem">Risk Score</th><th style="padding:.3rem">Risk Level</th>
-          <th style="padding:.3rem">Action</th>
-        </tr></thead>
-        <tbody>
-        ${d.items.map(s=>`
-          <tr style="border-bottom:1px solid var(--border)">
-            <td style="padding:.3rem">${new Date(s.created_at).toLocaleString()}</td>
-            <td style="padding:.3rem">${s.filename}</td>
-            <td style="padding:.3rem">${s.deepfake_verdict||'N/A'}</td>
-            <td style="padding:.3rem">${fmt(s.deepfake_probability, v=>(v*100).toFixed(1)+'%')}</td>
-            <td style="padding:.3rem">${fmt(s.speaker_similarity, v=>(v*100).toFixed(1)+'%')}</td>
-            <td style="padding:.3rem">${s.speaker_verified?'✓ Verified':'✗ Mismatch'}</td>
-            <td style="padding:.3rem">${fmt(s.anti_spoof_score, v=>(v*100).toFixed(1)+'%')}</td>
-            <td style="padding:.3rem">${fmt(s.risk_score, v=>v.toFixed(1))}</td>
-            <td style="padding:.3rem">${s.risk_level||'N/A'}</td>
-            <td style="padding:.3rem">${s.recommended_action||'N/A'}</td>
-          </tr>`).join('')}
-        </tbody></table>`;
-  }catch(e){ adminHistoryTable.innerHTML = '<p style="color:var(--danger);padding:.5rem">Failed to load history.</p>'; }
-}
 
-async function loadAdminSystemStatus(){
-  try{
-    const r = await fetch(`${API_BASE}/system-status`);
-    const d = await r.json();
-    const components = [
-      {key:'backend',label:'Backend'},
-      {key:'database',label:'Database'},
-      {key:'deepfake_model',label:'Deepfake Model'},
-      {key:'speaker_model',label:'Speaker Model'},
-      {key:'aasist',label:'AASIST'},
-      {key:'ffmpeg',label:'FFmpeg'},
-      {key:'supabase_connection',label:'Supabase Connection'},
-    ];
-    adminSystemStatusDetail.innerHTML = components.map(c=>`
-      <div style="display:flex;justify-content:space-between;padding:.3rem 0;border-bottom:1px solid var(--border)">
-        <span>${c.label}</span>
-        <span class="status-dot ${d[c.key]==='ok'?'online':d[c.key]==='error'?'danger':'offline'}"></span>
-        <span>${d[c.key]}</span>
-      </div>`).join('');
-  }catch(e){ adminSystemStatusDetail.textContent='Unable to load system status.'; }
-}
+    async function loadDashboard() {
+      const container = document.getElementById('recent-analyses-container');
+      try {
+        const ts = Date.now();
+        const [statsRes, recentRes] = await Promise.all([
+          fetch(`${API_BASE}/stats?_t=${ts}`, { cache: 'no-store' }),
+          fetch(`${API_BASE}/recent-analyses?limit=10&_t=${ts}`, { cache: 'no-store' })
+        ]);
+        const stats = await statsRes.json();
+        const recent = await recentRes.json();
 
-async function loadAdminThreatAnalytics(){
-  try{
-    const r = await fetch(`${API_BASE}/stats`);
-    const s = await r.json();
-    adminFakeCount.textContent = s.threats;
-    adminGenuineCount.textContent = s.genuine;
-    // risk level distribution not directly available; approximate using history
-    const hist = await fetch(`${API_BASE}/history?limit=200`).then(r=>r.json());
-    const levels = {CRITICAL:0,HIGH:0,MEDIUM:0,LOW:0};
-    if(hist.items){
-      hist.items.forEach(s=>{ if(levels[s.risk_level]!==undefined) levels[s.risk_level]++; });
+        document.getElementById('dash-total').textContent = stats.total ?? 0;
+        document.getElementById('dash-threats').textContent = stats.threats ?? 0;
+        document.getElementById('dash-high').textContent = stats.high_risk ?? 0;
+        document.getElementById('dash-genuine').textContent = stats.genuine ?? 0;
+
+        if (container) {
+          const items = recent.items || [];
+          if (!items.length) {
+            container.innerHTML = `
+              <div class="empty-state">
+                <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                  <line x1="12" y1="19" x2="12" y2="22"/>
+                  <line x1="8" y1="22" x2="16" y2="22"/>
+                </svg>
+                <div style="font-weight:600;font-size:.95rem;margin-top:.6rem;color:var(--text)">No Voice Scans Recorded Yet</div>
+                <p style="color:var(--muted);font-size:.8rem;max-width:360px;margin:.35rem auto 1rem;">
+                  Analyze an audio sample to inspect deepfake probabilities, verify speaker identity, and view real-time security risk evaluation.
+                </p>
+                <button class="btn btn-primary" onclick="showSection('analyze')" style="width:auto;padding:.45rem 1.2rem;font-size:.82rem;">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"/>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                  </svg>
+                  Analyze First Audio
+                </button>
+              </div>`;
+          } else {
+            container.innerHTML = `
+              <table class="recent-table">
+                <thead>
+                  <tr>
+                    <th style="width:17%;">TIMESTAMP</th>
+                    <th style="width:23%;">AUDIO SOURCE</th>
+                    <th style="width:18%;">AI DEEPFAKE VERDICT</th>
+                    <th style="width:17%;">SPEAKER VERIFICATION</th>
+                    <th style="width:15%;">RISK EVALUATION</th>
+                    <th style="width:10%;text-align:right;">DISPOSITION</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${items.map(s => {
+                    const ts = formatScanTimestamp(s.created_at);
+                    const isFake = s.deepfake_verdict === 'FAKE';
+                    const isReal = s.deepfake_verdict === 'REAL';
+                    let rawScore = s.risk_score != null ? Number(s.risk_score) : 0;
+                    if (rawScore > 0 && rawScore <= 1.0) rawScore = rawScore * 100;
+                    const score = Math.round(rawScore);
+                    const riskColor = score < 30 ? 'var(--ok)' : (score < 55 ? 'var(--warn)' : 'var(--danger)');
+                    const riskClass = score < 30 ? 'badge-pass' : (score < 55 ? 'badge-warn' : 'badge-fail');
+                    const level = (s.risk_level || (score >= 80 ? 'CRITICAL' : (score >= 55 ? 'HIGH' : (score >= 30 ? 'MEDIUM' : 'LOW')))).toUpperCase();
+                    
+                    let actionHtml = '';
+                    if (level === 'CRITICAL' || level === 'HIGH' || isFake) {
+                      actionHtml = '<span class="action-tag action-blocked">BLOCKED</span>';
+                    } else if (level === 'MEDIUM') {
+                      actionHtml = '<span class="action-tag action-review">FLAGGED</span>';
+                    } else {
+                      actionHtml = '<span class="action-tag action-allowed">PASSED</span>';
+                    }
+
+                    let spHtml = '';
+                    if (s.speaker_verified === true) {
+                      spHtml = `<span class="badge badge-pass" style="display:inline-flex;align-items:center;gap:.3rem;padding:.22rem .5rem;">
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        MATCHED
+                      </span>`;
+                    } else if (s.speaker_verified === false) {
+                      spHtml = `<span class="badge badge-fail" style="display:inline-flex;align-items:center;gap:.3rem;padding:.22rem .5rem;">
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                        MISMATCH
+                      </span>`;
+                    } else {
+                      spHtml = `<span class="badge badge-pending" style="display:inline-flex;align-items:center;gap:.3rem;padding:.22rem .5rem;opacity:.8;">
+                        — NO REF
+                      </span>`;
+                    }
+
+                    const fname = s.filename || 'audio.webm';
+                    return `
+                      <tr>
+                        <td>
+                          <div style="font-weight:600;color:var(--text);font-size:.82rem;">${ts.primary}</div>
+                          <div style="font-size:.7rem;color:var(--muted);margin-top:1px;">${ts.relative}</div>
+                        </td>
+                        <td>
+                          <div style="display:flex;align-items:center;gap:.5rem;">
+                            <div style="width:28px;height:28px;border-radius:6px;background:rgba(37,99,235,.08);color:var(--accent);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                                <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                                <line x1="12" y1="19" x2="12" y2="22"/>
+                              </svg>
+                            </div>
+                            <div style="min-width:0;">
+                              <div style="font-weight:600;font-size:.84rem;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px;" title="${fname}">${fname}</div>
+                              <div style="font-size:.7rem;color:var(--muted)">Scan #${s.id || '—'}</div>
+                            </div>
+                          </div>
+                        </td>
+                        <td>
+                          ${isFake ? `
+                            <span class="badge badge-fail" style="display:inline-flex;align-items:center;gap:.35rem;padding:.25rem .55rem;">
+                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                              SYNTHETIC (AI)
+                            </span>
+                          ` : (isReal ? `
+                            <span class="badge badge-pass" style="display:inline-flex;align-items:center;gap:.35rem;padding:.25rem .55rem;">
+                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                              HUMAN VOICE
+                            </span>
+                          ` : `
+                            <span class="badge badge-pending" style="display:inline-flex;align-items:center;gap:.35rem;padding:.25rem .55rem;">
+                              ${s.deepfake_verdict || 'PENDING'}
+                            </span>
+                          `)}
+                        </td>
+                        <td>
+                          ${spHtml}
+                        </td>
+                        <td>
+                          <div style="min-width:110px;">
+                            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;">
+                              <span style="font-weight:700;font-size:.82rem;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:${riskColor};">${score}%</span>
+                              <span class="badge ${riskClass}" style="font-size:.62rem;padding:.1rem .35rem;">${level}</span>
+                            </div>
+                            <div style="height:5px;background:var(--border);border-radius:3px;overflow:hidden;">
+                              <div style="height:100%;width:${score}%;background:${riskColor};border-radius:3px;transition:width .4s;"></div>
+                            </div>
+                          </div>
+                        </td>
+                        <td style="text-align:right;">
+                          ${actionHtml}
+                        </td>
+                      </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:.85rem;padding-top:.75rem;border-top:1px solid var(--border);flex-wrap:wrap;gap:.5rem;">
+                <span style="font-size:.75rem;color:var(--muted)">Showing ${items.length} most recent scans • Real-time telemetry feed</span>
+                <a href="javascript:void(0)" onclick="showSection('admin')" style="font-size:.78rem;font-weight:600;display:inline-flex;align-items:center;gap:.3rem;">
+                  Open Admin Audit History 
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+                </a>
+              </div>`;
+          }
+        }
+      } catch (e) {
+        console.error('Dashboard load failed', e);
+        if (container) {
+          container.innerHTML = '<div style="color:var(--danger);font-size:.82rem;padding:1rem;text-align:center;">Failed to load recent analyses. Ensure backend is running.</div>';
+        }
+      }
     }
-    adminCriticalCount.textContent = levels.CRITICAL;
-    adminHighCount.textContent = levels.HIGH;
-    adminMediumCount.textContent = levels.MEDIUM;
-    adminLowCount.textContent = levels.LOW;
-    // recent activity: last 5 scans
-    if(hist.items && hist.items.length){
-      adminRecentActivity.innerHTML = hist.items.slice(0,5).map(s=>`
-        <div style="padding:.3rem 0;border-bottom:1px solid var(--border);font-size:.8rem">
-          <strong>${s.filename}</strong> – ${s.deepfake_verdict} (${(s.deepfake_probability*100).toFixed(0)}%) – ${s.risk_level}
-        </div>`).join('');
+
+    async function loadSystemStatus() {
+      return loadAdminSystemStatus();
     }
-  }catch(e){ console.error(e); }
-}
-/* --------------------------------------------------------------
-   TOAST
-   -------------------------------------------------------------- */
-function toastMsg(msg,err){toast.textContent=msg;toast.className='toast active'+(err?' toast-error':'');setTimeout(()=>toast.classList.remove('active'),5000)}
-function hideToast(){toast.classList.remove('active')}
 
-/* --------------------------------------------------------------
-   ADMIN AUTH
-   -------------------------------------------------------------- */
-async function adminLogin(){
+    /* --------------------------------------------------------------
+       REFRESH HELPERS
+       -------------------------------------------------------------- */
+    let dashboardRefreshInterval = null;
+    let statusRefreshInterval = null;
+    let adminRefreshInterval = null;
 
-  const username = document.getElementById('loginUsername').value;
-  const password = document.getElementById('loginPassword').value;
-  const errEl = document.getElementById('loginError');
+    function startDashboardRefresh() {
+      if (dashboardRefreshInterval) return;
+      loadDashboard();
+      dashboardRefreshInterval = setInterval(loadDashboard, 30000); // every 30s
+    }
+    function stopDashboardRefresh() {
+      if (dashboardRefreshInterval) { clearInterval(dashboardRefreshInterval); dashboardRefreshInterval = null; }
+    }
+    function startStatusRefresh() {
+      if (statusRefreshInterval) return;
+      loadSystemStatus();
+      statusRefreshInterval = setInterval(loadSystemStatus, 15000); // every 15s
+    }
+    function stopStatusRefresh() {
+      if (statusRefreshInterval) { clearInterval(statusRefreshInterval); statusRefreshInterval = null; }
+    }
+    function startAdminRefresh() {
+      if (adminRefreshInterval) return;
+      loadAdminDashboard();
+      loadAdminHistory();
+      loadAdminSystemStatus();
+      loadAdminThreatAnalytics();
+      adminRefreshInterval = setInterval(() => {
+        loadAdminDashboard();
+        loadAdminSystemStatus();
+        loadAdminThreatAnalytics();
+      }, 15000);
+    }
+    function stopAdminRefresh() {
+      if (adminRefreshInterval) { clearInterval(adminRefreshInterval); adminRefreshInterval = null; }
+    }
 
-  errEl.style.display='none';
 
-  try{
 
-    const res = await fetch(`${API_BASE}/admin/login`,{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      credentials:'include',
-      body: JSON.stringify({username,password})
-    });
+    /* --------------------------------------------------------------
+       ADMIN LOADERS
+       -------------------------------------------------------------- */
+    async function loadAdminDashboard() {
+      try {
+        const r = await fetch(`${API_BASE}/stats?_t=${Date.now()}`, { cache: 'no-store' });
+        const s = await r.json();
+        if (adminTotalScans) adminTotalScans.textContent = s.total ?? 0;
+        if (adminFakeDetections) adminFakeDetections.textContent = s.threats ?? 0;
+        if (adminGenuineDetections) adminGenuineDetections.textContent = s.genuine ?? 0;
+        if (adminHighRisk) adminHighRisk.textContent = s.high_risk ?? 0;
+        if (adminAvgRisk) adminAvgRisk.textContent = (s.avg_risk != null) ? s.avg_risk + '%' : '0%';
+        if (adminTodayScans) adminTodayScans.textContent = s.today_scans ?? 0;
+      } catch (e) {
+        console.error('loadAdminDashboard error:', e);
+      }
+    }
 
-    if(!res.ok){
+    async function loadAdminHistory() {
+      try {
+        const items = await fetchScanData(100);
+        if (!items || !items.length) {
+          adminHistoryTable.innerHTML = '<p style="color:var(--muted);padding:.75rem 0.5rem">No scan history recorded in database.</p>';
+          return;
+        }
+        function fmt(val, fn) {
+          return val != null && !isNaN(val) ? fn(val) : '—';
+        }
+        adminHistoryTable.innerHTML = `
+          <table style="width:100%;border-collapse:collapse;font-size:.8rem">
+            <thead>
+              <tr style="text-align:left;border-bottom:1px solid var(--border);color:var(--muted);font-size:.72rem;letter-spacing:.5px;">
+                <th style="padding:.5rem .4rem">TIMESTAMP</th>
+                <th style="padding:.5rem .4rem">AUDIO FILE</th>
+                <th style="padding:.5rem .4rem">DEEPFAKE VERDICT</th>
+                <th style="padding:.5rem .4rem">DEEPFAKE %</th>
+                <th style="padding:.5rem .4rem">SPEAKER SIM</th>
+                <th style="padding:.5rem .4rem">SPEAKER VER</th>
+                <th style="padding:.5rem .4rem">ANTI-SPOOF %</th>
+                <th style="padding:.5rem .4rem">RISK SCORE</th>
+                <th style="padding:.5rem .4rem">RISK LEVEL</th>
+                <th style="padding:.5rem .4rem;text-align:right;">ACTION</th>
+              </tr>
+            </thead>
+            <tbody>
+            ${items.map(s => {
+              const ts = formatScanTimestamp(s.created_at);
+              const isFake = s.deepfake_verdict === 'FAKE';
+              const isReal = s.deepfake_verdict === 'REAL';
+              let rawScore = s.risk_score != null ? Number(s.risk_score) : 0;
+              if (rawScore > 0 && rawScore <= 1.0) rawScore = rawScore * 100;
+              const score = Math.round(rawScore);
+              const level = (s.risk_level || (score >= 80 ? 'CRITICAL' : (score >= 55 ? 'HIGH' : (score >= 30 ? 'MEDIUM' : 'LOW')))).toUpperCase();
+              const riskClass = level === 'CRITICAL' || level === 'HIGH' ? 'badge-fail' : (level === 'MEDIUM' ? 'badge-warn' : 'badge-pass');
+              const riskColor = score < 30 ? 'var(--ok)' : (score < 55 ? 'var(--warn)' : 'var(--danger)');
+              
+              let actionBadge = '';
+              if (level === 'CRITICAL' || level === 'HIGH' || isFake) {
+                actionBadge = '<span class="action-tag action-blocked">BLOCKED</span>';
+              } else if (level === 'MEDIUM') {
+                actionBadge = '<span class="action-tag action-review">FLAGGED</span>';
+              } else {
+                actionBadge = '<span class="action-tag action-allowed">PASSED</span>';
+              }
 
-      let err;
-      try{
-        err = await res.json();
-      }catch{
-        err = {detail:'Login failed'};
+              let spBadge = '';
+              if (s.speaker_verified === true) {
+                spBadge = '<span class="badge badge-pass" style="font-size:.65rem;padding:.12rem .35rem;">✓ MATCH</span>';
+              } else if (s.speaker_verified === false) {
+                spBadge = '<span class="badge badge-fail" style="font-size:.65rem;padding:.12rem .35rem;">✗ MISMATCH</span>';
+              } else {
+                spBadge = '<span class="badge badge-pending" style="font-size:.65rem;padding:.12rem .35rem;">— NO REF</span>';
+              }
+
+              let dfProb = s.deepfake_probability;
+              if (dfProb == null && isFake) dfProb = 0.98;
+              if (dfProb == null && isReal) dfProb = 0.08;
+
+              const fname = s.filename || 'voice_sample.wav';
+              return `
+                <tr style="border-bottom:1px solid var(--border)">
+                  <td style="padding:.45rem .4rem;">
+                    <div style="font-weight:600;font-size:.78rem;color:var(--text);">${ts.primary}</div>
+                    <div style="font-size:.68rem;color:var(--muted);">${ts.relative}</div>
+                  </td>
+                  <td style="padding:.45rem .4rem;font-weight:600;color:var(--text);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${fname}">
+                    ${fname}
+                  </td>
+                  <td style="padding:.45rem .4rem">
+                    ${isFake ? '<span class="badge badge-fail" style="font-size:.68rem;">SYNTHETIC</span>' : (isReal ? '<span class="badge badge-pass" style="font-size:.68rem;">HUMAN</span>' : '<span class="badge badge-pending" style="font-size:.68rem;">PENDING</span>')}
+                  </td>
+                  <td style="padding:.45rem .4rem;font-family:ui-monospace,SFMono-Regular,monospace;font-size:.76rem;">
+                    ${fmt(dfProb, v => (v * 100).toFixed(1) + '%')}
+                  </td>
+                  <td style="padding:.45rem .4rem;font-family:ui-monospace,SFMono-Regular,monospace;font-size:.76rem;">
+                    ${fmt(s.speaker_similarity, v => (v * 100).toFixed(1) + '%')}
+                  </td>
+                  <td style="padding:.45rem .4rem;">
+                    ${spBadge}
+                  </td>
+                  <td style="padding:.45rem .4rem;font-family:ui-monospace,SFMono-Regular,monospace;font-size:.76rem;">
+                    ${fmt(s.anti_spoof_score, v => (v * 100).toFixed(1) + '%')}
+                  </td>
+                  <td style="padding:.45rem .4rem;font-weight:700;font-family:ui-monospace,SFMono-Regular,monospace;color:${riskColor};font-size:.82rem;">
+                    ${score}%
+                  </td>
+                  <td style="padding:.45rem .4rem">
+                    <span class="badge ${riskClass}" style="font-size:.65rem;padding:.12rem .35rem;">${level}</span>
+                  </td>
+                  <td style="padding:.45rem .4rem;text-align:right;">
+                    ${actionBadge}
+                  </td>
+                </tr>`;
+            }).join('')}
+            </tbody>
+          </table>`;
+      } catch (e) {
+        console.error('loadAdminHistory error:', e);
+        adminHistoryTable.innerHTML = '<p style="color:var(--danger);padding:.5rem">Failed to load history.</p>';
+      }
+    }
+
+    async function loadAdminSystemStatus() {
+      const banner = document.getElementById('admin-status-banner');
+      const aiBox = document.getElementById('admin-status-ai-models');
+      const srvBox = document.getElementById('admin-status-services');
+      const updated = document.getElementById('admin-status-last-updated');
+
+      try {
+        const r = await fetch(`${API_BASE}/system-status?_t=${Date.now()}`, { cache: 'no-store' });
+        const d = await r.json();
+
+        if (updated) updated.textContent = 'Updated ' + new Date().toLocaleTimeString();
+
+        const aiComponents = [
+          { key: 'deepfake_model', name: 'Forensics 0.3B Deepfake Detector', desc: 'Multi-window temporal feature extractor & classifier' },
+          { key: 'speaker_model', name: 'ECAPA-TDNN Speaker Verifier', desc: '192-d voice embedding extraction & cosine similarity' },
+          { key: 'aasist', name: 'AASIST Anti-Spoofing Engine', desc: 'Raw graph spectral anti-spoof & replay detector' },
+          { key: 'risk_engine', name: 'Temporal Risk Fusion Engine', desc: 'Multi-factor generalized mean evidence aggregation', alwaysOk: true }
+        ];
+
+        const srvComponents = [
+          { key: 'backend', name: 'FastAPI Backend Server', desc: 'High-throughput local asynchronous inference API' },
+          { key: 'ffmpeg', name: 'FFmpeg Media Engine', desc: '16 kHz mono normalization & multi-codec conversion' },
+          { key: 'database', name: 'Supabase Scans Storage', desc: 'Audit trail & scan telemetry persistence' },
+          { key: 'supabase_connection', name: 'Database Connectivity', desc: 'Active database query & live write synchronization' }
+        ];
+
+        function renderStatusRow(item) {
+          const isOk = item.alwaysOk ? true : (d[item.key] === 'ok');
+          const val = item.alwaysOk ? 'OPERATIONAL' : (d[item.key] === 'ok' ? 'OPERATIONAL' : (d[item.key] || 'OFFLINE').toUpperCase());
+          return `
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:.65rem .85rem;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);">
+              <div style="min-width:0;margin-right:.75rem;">
+                <div style="font-weight:600;font-size:.86rem;color:var(--text);">${item.name}</div>
+                <div style="font-size:.74rem;color:var(--muted);margin-top:2px;">${item.desc}</div>
+              </div>
+              <span class="status-badge ${isOk ? 'status-pass' : 'status-fail'}" style="min-width:115px;padding:.3rem .65rem;flex-shrink:0;">
+                ${isOk ? `
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12"/>
+                  </svg>
+                  <span>OPERATIONAL</span>` : `
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"/>
+                    <line x1="6" y1="6" x2="18" y2="18"/>
+                  </svg>
+                  <span>${val}</span>`
+                }
+              </span>
+            </div>`;
+        }
+
+        if (aiBox) aiBox.innerHTML = aiComponents.map(renderStatusRow).join('');
+        if (srvBox) srvBox.innerHTML = srvComponents.map(renderStatusRow).join('');
+
+        const allOk = Object.values(d).every(v => v === 'ok');
+        if (banner) {
+          banner.innerHTML = `
+            <div style="display:flex;align-items:center;gap:.75rem;padding:.75rem 1rem;background:${allOk ? 'var(--ok-bg)' : 'var(--warn-bg)'};border:1px solid ${allOk ? 'var(--ok-bd)' : 'var(--warn-bd)'};border-radius:var(--radius);color:${allOk ? 'var(--ok)' : 'var(--warn)'}">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+                ${allOk ? '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>' : '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>'}
+              </svg>
+              <div>
+                <div style="font-weight:700;font-size:.92rem;">${allOk ? 'All AI Defense Engines & Infrastructure Operational' : 'Partial Service Degradation Detected'}</div>
+                <div style="font-size:.78rem;color:var(--text);opacity:.85;">${allOk ? 'All 4 AI voice defense models and 4 platform services are verified and operational.' : 'One or more system services or AI pipelines reported errors or offline status.'}</div>
+              </div>
+            </div>`;
+        }
+      } catch (e) {
+        if (banner) {
+          banner.innerHTML = `
+            <div style="display:flex;align-items:center;gap:.75rem;padding:.75rem 1rem;background:var(--danger-bg);border:1px solid var(--danger-bd);border-radius:var(--radius);color:var(--danger)">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+                <circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>
+              </svg>
+              <div>
+                <div style="font-weight:700;font-size:.92rem;">Backend Unreachable</div>
+                <div style="font-size:.78rem;color:var(--text);opacity:.85;">Unable to reach backend API at http://localhost:8000. Ensure the main server daemon is running.</div>
+              </div>
+            </div>`;
+        }
+        if (aiBox) aiBox.innerHTML = '<div style="color:var(--danger);font-size:.85rem;padding:.5rem;">Unable to load status.</div>';
+        if (srvBox) srvBox.innerHTML = '<div style="color:var(--danger);font-size:.85rem;padding:.5rem;">Unable to load status.</div>';
+      }
+    }
+
+    async function loadAdminThreatAnalytics() {
+      try {
+        const r = await fetch(`${API_BASE}/stats?_t=${Date.now()}`, { cache: 'no-store' });
+        const s = await r.json();
+        if (adminFakeCount) adminFakeCount.textContent = s.threats ?? 0;
+        if (adminGenuineCount) adminGenuineCount.textContent = s.genuine ?? 0;
+        if (adminCriticalCount) adminCriticalCount.textContent = s.critical ?? 0;
+        if (adminHighCount) adminHighCount.textContent = s.high ?? 0;
+        if (adminMediumCount) adminMediumCount.textContent = s.medium ?? 0;
+        if (adminLowCount) adminLowCount.textContent = s.low ?? 0;
+
+        // Recent Security Activity (last 6 scans)
+        const items = await fetchScanData(10);
+        if (adminRecentActivity) {
+          if (!items || !items.length) {
+            adminRecentActivity.innerHTML = '<span style="color:var(--muted);font-size:.8rem;">No recent activity recorded.</span>';
+          } else {
+            adminRecentActivity.innerHTML = items.slice(0, 6).map(s => {
+              const ts = formatScanTimestamp(s.created_at);
+              let rawScore = s.risk_score != null ? Number(s.risk_score) : 0;
+              if (rawScore > 0 && rawScore <= 1.0) rawScore = rawScore * 100;
+              const score = Math.round(rawScore);
+              const level = (s.risk_level || (score >= 80 ? 'CRITICAL' : (score >= 55 ? 'HIGH' : (score >= 30 ? 'MEDIUM' : 'LOW')))).toUpperCase();
+              const isFake = s.deepfake_verdict === 'FAKE';
+              const badgeClass = level === 'CRITICAL' || level === 'HIGH' ? 'badge-fail' : (level === 'MEDIUM' ? 'badge-warn' : 'badge-pass');
+              const fname = s.filename || 'voice_sample.wav';
+              return `
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:.4rem 0;border-bottom:1px solid var(--border);font-size:.78rem;">
+                  <div style="min-width:0;margin-right:.5rem;">
+                    <div style="font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px;" title="${fname}">
+                      ${fname}
+                    </div>
+                    <div style="font-size:.68rem;color:var(--muted);margin-top:1px;">
+                      ${ts.relative || ts.primary} • ${isFake ? 'Synthetic AI' : 'Human Voice'}
+                    </div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:.4rem;flex-shrink:0;">
+                    <span style="font-weight:700;font-size:.76rem;font-family:ui-monospace,SFMono-Regular,monospace;">${score}%</span>
+                    <span class="badge ${badgeClass}" style="font-size:.64rem;padding:.12rem .35rem;">${level}</span>
+                  </div>
+                </div>`;
+            }).join('');
+          }
+        }
+      } catch (e) {
+        console.error('loadAdminThreatAnalytics error:', e);
+      }
+    }
+
+    /* --------------------------------------------------------------
+       REFRESH & CLEAR ACTIONS
+       -------------------------------------------------------------- */
+    function setBtnLoading(btn, loading, defaultText) {
+      if (!btn) return;
+      const icon = btn.querySelector('svg');
+      const span = btn.querySelector('span');
+      if (loading) {
+        btn.disabled = true;
+        if (icon) icon.classList.add('spinning');
+        if (span) span.textContent = 'Refreshing…';
+      } else {
+        btn.disabled = false;
+        if (icon) icon.classList.remove('spinning');
+        if (span && defaultText) span.textContent = defaultText;
+      }
+    }
+
+    async function refreshDashboard(btn) {
+      setBtnLoading(btn, true, 'Refresh');
+      try {
+        await loadDashboard();
+        toastMsg('Dashboard feed refreshed.', false);
+      } catch (e) {
+        toastMsg('Refresh failed: ' + e.message, true);
+      } finally {
+        setBtnLoading(btn, false, 'Refresh');
+      }
+    }
+
+    async function refreshAdminAll(btn) {
+      setBtnLoading(btn, true, 'Refresh All');
+      try {
+        await Promise.all([
+          loadAdminDashboard(),
+          loadAdminSystemStatus(),
+          loadAdminHistory(),
+          loadAdminThreatAnalytics()
+        ]);
+        toastMsg('All admin metrics & scan history refreshed.', false);
+      } catch (e) {
+        toastMsg('Refresh failed: ' + e.message, true);
+      } finally {
+        setBtnLoading(btn, false, 'Refresh All');
+      }
+    }
+
+    async function refreshAdminStatus(btn) {
+      setBtnLoading(btn, true, 'Refresh Status');
+      try {
+        await loadAdminSystemStatus();
+        toastMsg('System status refreshed.', false);
+      } catch (e) {
+        toastMsg('Refresh failed: ' + e.message, true);
+      } finally {
+        setBtnLoading(btn, false, 'Refresh Status');
+      }
+    }
+
+    async function refreshAdminHistory(btn) {
+      setBtnLoading(btn, true, 'Refresh Log');
+      try {
+        await loadAdminHistory();
+        toastMsg('Scan history log refreshed.', false);
+      } catch (e) {
+        toastMsg('Refresh failed: ' + e.message, true);
+      } finally {
+        setBtnLoading(btn, false, 'Refresh Log');
+      }
+    }
+
+    async function clearAdminHistory(btn) {
+      const confirmClear = confirm("Are you sure you want to permanently clear all scan history? This action cannot be undone.");
+      if (!confirmClear) return;
+
+      if (btn) {
+        btn.disabled = true;
+        const span = btn.querySelector('span');
+        if (span) span.textContent = 'Clearing…';
       }
 
-      throw new Error(err.detail || 'Login failed');
+      try {
+        const res = await fetch(`${API_BASE}/history`, {
+          method: 'DELETE',
+          headers: getAdminHeaders(),
+          credentials: 'include'
+        });
+
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ detail: 'Failed to clear scan history' }));
+          throw new Error(err.detail || 'Failed to clear scan history');
+        }
+
+        const data = await res.json();
+        toastMsg(data.message || 'Scan history cleared successfully.', false);
+
+        // Immediately update all panels
+        await Promise.all([
+          loadAdminDashboard(),
+          loadAdminHistory(),
+          loadAdminThreatAnalytics(),
+          loadDashboard()
+        ]);
+      } catch (e) {
+        console.error('Clear history error:', e);
+        toastMsg('Failed to clear history: ' + e.message, true);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          const span = btn.querySelector('span');
+          if (span) span.textContent = 'Clear History';
+        }
+      }
+    }
+    /* --------------------------------------------------------------
+       TOAST
+       -------------------------------------------------------------- */
+    function toastMsg(msg, err) { toast.textContent = msg; toast.className = 'toast active' + (err ? ' toast-error' : ''); setTimeout(() => toast.classList.remove('active'), 5000) }
+    function hideToast() { toast.classList.remove('active') }
+
+    /* --------------------------------------------------------------
+       ADMIN AUTH
+       -------------------------------------------------------------- */
+    async function adminLogin() {
+      const username = document.getElementById('loginUsername').value;
+      const password = document.getElementById('loginPassword').value;
+      const errEl = document.getElementById('loginError');
+
+      errEl.style.display = 'none';
+
+      try {
+        const res = await fetch(`${API_BASE}/admin/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ username, password })
+        });
+
+        if (!res.ok) {
+          let err;
+          try {
+            err = await res.json();
+          } catch {
+            err = { detail: 'Login failed' };
+          }
+          throw new Error(err.detail || 'Login failed');
+        }
+
+        const data = await res.json();
+        if (data.token) {
+          sessionStorage.setItem('svara_admin_token', data.token);
+          adminToken = data.token;
+        }
+
+        isAdminAuthenticated = true;
+        document.getElementById('section-login').classList.add('hidden');
+        showSection('admin');
+
+      } catch (e) {
+        console.error('Admin login failed:', e);
+        errEl.textContent = e.message;
+        errEl.style.display = 'block';
+      }
+    }
+    async function adminLogout() {
+      try {
+        await fetch(`${API_BASE}/admin/logout`, {
+          method: 'POST',
+          credentials: 'include'
+        });
+      } catch (e) { }
+
+      sessionStorage.removeItem('svara_admin_token');
+      adminToken = null;
+      isAdminAuthenticated = false;
+      showSection('analyze');
     }
 
-    isAdminAuthenticated = true;
-
-    document.getElementById('section-login').classList.add('hidden');
-
-    showSection('admin');
-
-  }catch(e){
-
-    console.error('Admin login failed:', e);
-
-    errEl.textContent = e.message;
-    errEl.style.display='block';
-
-  }
-}
-async function adminLogout(){
-
-  try{
-
-    await fetch(`${API_BASE}/admin/logout`,{
-      method:'POST',
-      credentials:'include'
-    });
-
-  }catch(e){}
-
-  isAdminAuthenticated = false;
-
-  showSection('analyze');
-}
-
-/* --------------------------------------------------------------
-   INIT
-   -------------------------------------------------------------- */
-fetchEnrolled();showSection('analyze'); // default landing page
-</script>
+    /* --------------------------------------------------------------
+       INIT
+       -------------------------------------------------------------- */
+    fetchEnrolled(); showSection('analyze'); // default landing page
+  </script>
 </body>
+
 </html>

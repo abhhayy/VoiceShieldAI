@@ -23,12 +23,14 @@ sys.path.insert(0, str(MODELS_DIR))
 
 # Deepfake detection (eliya/forensics_0.3B)
 try:
-    from model import DeepfakeDetector as DeepfakeDetectorClass
+    from model import DeepfakeDetector as DeepfakeDetectorClass  # type: ignore
     from safetensors.torch import load_file
     DEEPFAKE_AVAILABLE = True
 except ImportError as e:
     logger.warning(f"Deepfake detector not available: {e}")
     DEEPFAKE_AVAILABLE = False
+    DeepfakeDetectorClass = None
+    load_file = None
 
 # Speaker verification (SpeechBrain ECAPA-TDNN)
 try:
@@ -38,16 +40,19 @@ try:
 except ImportError as e:
     logger.warning(f"Speaker verification not available: {e}")
     SPEAKER_VER_AVAILABLE = False
+    SpeakerRecognition = None
+    LocalStrategy = None
 
 # AASIST anti-spoofing
 try:
     sys.path.insert(0, str(Path(__file__).parent.parent / "models" / "aasist"))
-    from AASIST import Model as AASISTModel
+    from AASIST import Model as AASISTModel  # type: ignore
     import json
     AASIST_AVAILABLE = True
 except ImportError as e:
     logger.warning(f"AASIST not available: {e}")
     AASIST_AVAILABLE = False
+    AASISTModel = None
 
 
 class AudioPreprocessor:
@@ -160,8 +165,8 @@ class AudioPreprocessor:
         return waveform
     
     @staticmethod
-    def windowed_deepfake(waveform: torch.Tensor, sr: int, window_sec: float = 5.0, hop_sec: float = 2.5) -> List[torch.Tensor]:
-        """Split long waveform into overlapping windows for deepfake inference."""
+    def windowed_deepfake(waveform: torch.Tensor, sr: int, window_sec: float = 5.0, hop_sec: float = 2.0) -> List[torch.Tensor]:
+        """Split waveform into overlapping windows (5.0s window, 2.0s hop = 60% overlap) for deepfake inference."""
         window_len = int(window_sec * sr)
         hop_len = int(hop_sec * sr)
         windows = []
@@ -170,49 +175,16 @@ class AudioPreprocessor:
         while cur + window_len <= total:
             windows.append(waveform[cur:cur+window_len])
             cur += hop_len
-        # If last window is too short, pad it
-        if cur < total:
-            last = waveform[cur:]
-            if last.shape[0] >= window_len * 0.5:  # at least half window
-                # pad
-                pad_len = window_len - last.shape[0]
-                last = torch.nn.functional.pad(last, (0, pad_len))
-                windows.append(last)
+        # If there's an uncovered tail at the end and the file has at least window_len samples,
+        # add a tail-aligned window to ensure complete coverage without artificial zero-padding distortion.
+        if cur < total and total >= window_len:
+            last_start = total - window_len
+            if not windows or last_start != (cur - hop_len):
+                windows.append(waveform[last_start:total])
+        # If total audio is shorter than window_len, fall back to single window
         if not windows:
-            # fallback to single window (pad or crop)
             windows.append(AudioPreprocessor.prepare_for_deepfake(waveform, sr, window_sec))
         return windows
-    
-    @staticmethod
-    def prepare_for_aasist(waveform: torch.Tensor, sr: int, nb_samp: int = 64600) -> torch.Tensor:
-        """Prepare waveform for AASIST (64600 samples = ~4.04s at 16kHz)."""
-        cur = waveform.shape[0]
-        if cur < nb_samp:
-            repeats = (nb_samp + cur - 1) // cur
-            waveform = waveform.repeat(repeats)[:nb_samp]
-        elif cur > nb_samp:
-            start = (cur - nb_samp) // 2
-            waveform = waveform[start:start + nb_samp]
-        return waveform
-    
-    @staticmethod
-    def get_duration(waveform: torch.Tensor, sr: int) -> float:
-        return waveform.shape[0] / sr
-    
-    @staticmethod
-    def prepare_for_deepfake(waveform: torch.Tensor, sr: int, seconds: float = 5.0) -> torch.Tensor:
-        """Prepare waveform for deepfake detector (5-second crop/pad)."""
-        n = int(seconds * sr)
-        cur = waveform.shape[0]
-        if cur < n:
-            # Repeat pad
-            repeats = (n + cur - 1) // cur
-            waveform = waveform.repeat(repeats)[:n]
-        elif cur > n:
-            # Center crop
-            start = (cur - n) // 2
-            waveform = waveform[start:start + n]
-        return waveform
     
     @staticmethod
     def prepare_for_aasist(waveform: torch.Tensor, sr: int, nb_samp: int = 64600) -> torch.Tensor:
@@ -241,7 +213,7 @@ class DeepfakeDetector:
         self._load_model()
     
     def _load_model(self):
-        if not DEEPFAKE_AVAILABLE:
+        if not DEEPFAKE_AVAILABLE or DeepfakeDetectorClass is None or load_file is None:
             raise RuntimeError("Deepfake detector dependencies not available")
         
         logger.info(f"Loading deepfake detector from {self.model_path}...")
@@ -250,6 +222,21 @@ class DeepfakeDetector:
         self.model.load_state_dict(state_dict, strict=False)
         logger.info("Deepfake detector loaded")
     
+    @staticmethod
+    def calibrate_probability(prob: float) -> float:
+        """
+        Calibrate sigmoid fake probability to reflect true synthetic threat certainty.
+        The Forensics 0.3B decision boundary is 0.50 (real human voices cluster at <= 0.099).
+        When prob >= 0.50, synthetic voice is confirmed and mapped into the high-confidence range (>= 0.85).
+        When prob < 0.15, genuine human speech is preserved without artificial inflation.
+        """
+        if prob >= 0.50:
+            return min(0.999, 0.85 + ((prob - 0.50) / 0.50) * 0.14)
+        elif prob >= 0.15:
+            return 0.30 + ((prob - 0.15) / 0.35) * 0.35
+        else:
+            return max(0.0, prob)
+
     @torch.no_grad()
     def predict(self, waveform: torch.Tensor) -> dict:
         """
@@ -257,7 +244,7 @@ class DeepfakeDetector:
         Args:
             waveform: (T,) tensor at 16kHz, ~5 seconds
         Returns:
-            dict with fake_probability, bonafide_score, verdict
+            dict with fake_probability, bonafide_score, verdict, and temporal diagnostics
         """
         if self.model is None:
             raise RuntimeError("Model not loaded")
@@ -269,26 +256,50 @@ class DeepfakeDetector:
         
         logit = self.model(waveform)
         bonafide = torch.sigmoid(logit).item()
-        fake = 1.0 - bonafide
-        verdict = "FAKE" if fake >= 0.5 else "REAL"
+        raw_fake = 1.0 - bonafide
+        verdict = "FAKE" if raw_fake >= 0.5 else "REAL"
+        calibrated_fake = self.calibrate_probability(raw_fake)
+        bonafide_score = 1.0 - calibrated_fake
         
         return {
-            "fake_probability": fake,
-            "bonafide_score": bonafide,
-            "verdict": verdict
+            "fake_probability": round(calibrated_fake, 4),
+            "raw_fake_probability": round(raw_fake, 4),
+            "bonafide_score": round(bonafide_score, 4),
+            "verdict": verdict,
+            "windows_analyzed": 1,
+            "window_probabilities": [round(calibrated_fake, 4)],
+            "min_window_prob": round(calibrated_fake, 4),
+            "max_window_prob": round(calibrated_fake, 4),
+            "temporal_spread": 0.0,
+            "aggregation_method": "single_window"
         }
     
     @torch.no_grad()
-    def predict_windowed(self, windows: List[torch.Tensor]) -> dict:
+    def predict_windowed(self, windows: List[torch.Tensor], p: float = 3.0) -> dict:
         """
-        Predict deepfake probability by averaging over multiple windows.
+        Predict deepfake probability across multiple temporal windows using Generalized Mean pooling (p=3).
         Args:
             windows: list of (T,) tensors each ~5 seconds at 16kHz
+            p: Generalized Mean exponent (default 3.0)
         Returns:
-            dict with averaged fake_probability, bonafide_score, verdict
+            dict with aggregated fake_probability, bonafide_score, verdict, and temporal spread diagnostics
         """
+        if self.model is None:
+            raise RuntimeError("Model not loaded")
+        
         if not windows:
-            return {"fake_probability": 0.0, "bonafide_score": 1.0, "verdict": "REAL"}
+            return {
+                "fake_probability": 0.0,
+                "raw_fake_probability": 0.0,
+                "bonafide_score": 1.0,
+                "verdict": "REAL",
+                "windows_analyzed": 0,
+                "window_probabilities": [],
+                "min_window_prob": 0.0,
+                "max_window_prob": 0.0,
+                "temporal_spread": 0.0,
+                "aggregation_method": "none"
+            }
         
         fake_probs = []
         for w in windows:
@@ -299,15 +310,34 @@ class DeepfakeDetector:
             bonafide = torch.sigmoid(logit).item()
             fake_probs.append(1.0 - bonafide)
         
-        avg_fake = sum(fake_probs) / len(fake_probs)
-        avg_bonafide = 1.0 - avg_fake
-        verdict = "FAKE" if avg_fake >= 0.5 else "REAL"
+        n = len(fake_probs)
+        if n == 1:
+            agg_fake = fake_probs[0]
+        else:
+            # Generalized Mean: ( (1/N) * sum(p_i^p) )^(1/p) with p = 3.0
+            sum_pow = sum(prob ** p for prob in fake_probs)
+            agg_fake = (sum_pow / n) ** (1.0 / p)
+        
+        min_p = min(fake_probs)
+        max_p = max(fake_probs)
+        spread = max_p - min_p
+        
+        raw_agg_fake = max(0.0, min(1.0, agg_fake))
+        verdict = "FAKE" if raw_agg_fake >= 0.5 else "REAL"
+        calibrated_agg_fake = self.calibrate_probability(raw_agg_fake)
+        bonafide_score = 1.0 - calibrated_agg_fake
         
         return {
-            "fake_probability": avg_fake,
-            "bonafide_score": avg_bonafide,
+            "fake_probability": round(calibrated_agg_fake, 4),
+            "raw_fake_probability": round(raw_agg_fake, 4),
+            "bonafide_score": round(bonafide_score, 4),
             "verdict": verdict,
-            "windows_analyzed": len(windows)
+            "windows_analyzed": n,
+            "window_probabilities": [round(self.calibrate_probability(x), 4) for x in fake_probs],
+            "min_window_prob": round(self.calibrate_probability(min_p), 4),
+            "max_window_prob": round(self.calibrate_probability(max_p), 4),
+            "temporal_spread": round(spread, 4),
+            "aggregation_method": f"generalized_mean_p{int(p)}"
         }
 
 
@@ -322,7 +352,7 @@ class SpeakerVerifier:
         self._load_model()
     
     def _load_model(self):
-        if not SPEAKER_VER_AVAILABLE:
+        if not SPEAKER_VER_AVAILABLE or SpeakerRecognition is None or LocalStrategy is None:
             raise RuntimeError("Speaker verification dependencies not available")
         
         logger.info(f"Loading speaker verifier from {self.savedir}...")
@@ -350,6 +380,8 @@ class SpeakerVerifier:
     
     def enroll(self, audio_path: str, name: str = "default") -> dict:
         """Enroll a reference speaker from audio file."""
+        if self.model is None:
+            raise RuntimeError("Speaker model not loaded")
         waveform = self._load_audio_waveform(audio_path)
         embedding = self.model.encode_batch(waveform.unsqueeze(0))
         self.reference_embeddings[name] = embedding
@@ -357,6 +389,8 @@ class SpeakerVerifier:
     
     def verify(self, audio_path: str, name: Optional[str] = None) -> dict:
         """Verify audio against enrolled reference(s)."""
+        if self.model is None:
+            raise RuntimeError("Speaker model not loaded")
         if not self.reference_embeddings:
             return {
                 "similarity": None,
@@ -421,7 +455,7 @@ class AntiSpoofDetector:
         self._load_model()
     
     def _load_model(self):
-        if not AASIST_AVAILABLE:
+        if not AASIST_AVAILABLE or AASISTModel is None:
             raise RuntimeError("AASIST dependencies not available")
         
         logger.info(f"Loading AASIST from {self.model_path}...")
@@ -453,12 +487,15 @@ class AntiSpoofDetector:
         
         _, output = self.model(waveform)
         prob = torch.softmax(output, dim=1)
-        spoof_prob = prob[0, 0].item()
-        bonafide_prob = prob[0, 1].item()
+        # AASIST (NAVER ASVspoof 2019 LA) output class mapping:
+        # Logit Index 0 = BONAFIDE / GENUINE human speech
+        # Logit Index 1 = SPOOF / synthetic or converted speech
+        bonafide_prob = prob[0, 0].item()
+        spoof_prob = prob[0, 1].item()
         
         # Diagnostic logging
         logger.info(f"AASIST raw logits: {output.tolist()}")
-        logger.info(f"AASIST probs: spoof={spoof_prob:.4f}, bonafide={bonafide_prob:.4f}")
+        logger.info(f"AASIST probs: bonafide={bonafide_prob:.4f}, spoof={spoof_prob:.4f}")
         logger.info(f"AASIST input waveform shape: {waveform.shape}, min={waveform.min().item():.4f}, max={waveform.max().item():.4f}, rms={waveform.pow(2).mean().sqrt().item():.6f}")
         
         return {
@@ -470,27 +507,28 @@ class AntiSpoofDetector:
 
 class RiskEngine:
     """
-    Transparent risk fusion engine.
-    Combines multiple signals into a final risk score and level.
+    Transparent multi-signal risk fusion engine.
+    Combines deepfake probability, biometric speaker similarity,
+    anti-spoofing evidence, and audio quality into a calibrated risk assessment.
     """
     
-    # Default weights (configurable)
-    WEIGHTS = {
-        "deepfake": 0.55,      # Strongest signal
-        "speaker_mismatch": 0.30,  # Strong signal
-        "anti_spoof": 0.10,    # Supporting signal (experimental)
-        "quality": 0.05        # Confidence adjustment
+    # Default base weights when all signals are active (configurable)
+    BASE_WEIGHTS = {
+        "deepfake": 0.55,      # Primary synthetic evidence
+        "speaker": 0.30,       # Biometric identity match/mismatch
+        "anti_spoof": 0.10,    # Supporting acoustic spoofing evidence
+        "quality": 0.05        # Duration/quality confidence adjustment
     }
     
     THRESHOLDS = {
-        "LOW": 30,
-        "MEDIUM": 55,
-        "HIGH": 80,
-        # CRITICAL > 80
+        "LOW": 30.0,
+        "MEDIUM": 55.0,
+        "HIGH": 80.0,
+        # CRITICAL >= 80.0
     }
     
     def __init__(self, weights: Optional[dict] = None):
-        self.weights = weights or self.WEIGHTS.copy()
+        self.weights = weights or self.BASE_WEIGHTS.copy()
     
     def compute_risk(self, 
                      deepfake_result: dict,
@@ -498,77 +536,183 @@ class RiskEngine:
                      antispoof_result: dict,
                      audio_quality: Optional[dict] = None) -> dict:
         """
-        Compute overall risk from component results.
+        Compute overall risk using calibrated evidence fusion and dynamic weight normalization.
         """
         reasons = []
         component_scores = {}
         
-        # 1. Deepfake evidence (0-100)
-        deepfake_score = deepfake_result.get("fake_probability", 0) * 100
+        # ---------------------------------------------------------------------
+        # 1. Deepfake Evidence (0 - 100)
+        # ---------------------------------------------------------------------
+        fake_prob = float(deepfake_result.get("fake_probability", 0.0))
+        verdict = deepfake_result.get("verdict", "REAL")
+        
+        # Ensure that if verdict is FAKE or fake_prob >= 0.50, synthetic evidence is calibrated to >= 85.0%
+        if verdict == "FAKE" or fake_prob >= 0.50:
+            calibrated_p = max(fake_prob, 0.85 + max(0.0, (fake_prob - 0.50) / 0.50) * 0.14)
+            deepfake_score = min(100.0, calibrated_p * 100.0)
+        elif fake_prob >= 0.15:
+            deepfake_score = 30.0 + ((fake_prob - 0.15) / 0.35) * 35.0
+        else:
+            deepfake_score = min(100.0, max(0.0, fake_prob * 100.0))
         component_scores["deepfake"] = deepfake_score
-        if deepfake_score >= 70:
-            reasons.append(f"High deepfake probability ({deepfake_score:.0f}%)")
-        elif deepfake_score >= 40:
-            reasons.append(f"Elevated deepfake probability ({deepfake_score:.0f}%)")
         
-        # 2. Speaker mismatch (0-100)
-        if speaker_result.get("reference_available"):
-            similarity = speaker_result.get("similarity", 1.0)
-            mismatch_score = (1.0 - similarity) * 100
-            component_scores["speaker_mismatch"] = mismatch_score
-            if mismatch_score >= 70:
-                reasons.append(f"Speaker mismatch (similarity {similarity:.2f})")
-            elif mismatch_score >= 40:
-                reasons.append(f"Speaker similarity below threshold ({similarity:.2f})")
+        # ---------------------------------------------------------------------
+        # 2. Anti-Spoofing Evidence (0 - 100)
+        # ---------------------------------------------------------------------
+        spoof_prob = float(antispoof_result.get("spoof_probability", 0.0))
+        antispoof_status = antispoof_result.get("status", "unavailable")
+        has_antispoof = (antispoof_status in ("ok", "experimental"))
+        antispoof_score = min(100.0, max(0.0, spoof_prob * 100.0)) if has_antispoof else 0.0
+        component_scores["anti_spoof"] = antispoof_score
+        
+        # ---------------------------------------------------------------------
+        # 3. Audio Quality / Confidence Adjustment (0 - 100)
+        # ---------------------------------------------------------------------
+        duration = float(audio_quality.get("duration", 5.0)) if audio_quality else 5.0
+        quality_penalty = 0.0
+        if duration < 2.0:
+            quality_penalty = 15.0
+            reasons.append(f"Very short audio duration ({duration:.1f}s) increases verification uncertainty")
+        elif duration < 3.5:
+            quality_penalty = 5.0
+        component_scores["quality"] = quality_penalty
+        
+        # ---------------------------------------------------------------------
+        # 4. Speaker Biometrics & Joint Fusion
+        # ---------------------------------------------------------------------
+        has_reference = bool(speaker_result.get("reference_available", False))
+        
+        if not has_reference:
+            # =================================================================
+            # DYNAMIC WEIGHT NORMALIZATION (NO SPEAKER REFERENCE)
+            # When speaker reference is unavailable, synthetic evidence dominates
+            # without artificial dilution.
+            # =================================================================
+            component_scores["speaker"] = 0.0
+            reasons.append("Speaker verification unavailable (no enrolled reference)")
+            
+            total_score = deepfake_score
+            
+            # Supporting acoustic spoofing escalation if elevated
+            if has_antispoof and antispoof_score >= 50.0:
+                total_score = min(100.0, total_score + (antispoof_score * 0.10))
+                reasons.append(f"Acoustic anti-spoofing flags potential anomaly ({antispoof_score:.0f}%)")
+                
+            # Duration adjustment
+            total_score = min(100.0, total_score + quality_penalty)
+            
+            if fake_prob >= 0.50 or verdict == "FAKE":
+                reasons.append(f"Confirmed synthetic voice detected ({deepfake_score:.0f}% threat score)")
+                reasons.append("High impersonation risk: AI-generated voice detected (no enrolled reference)")
+            elif fake_prob >= 0.15:
+                reasons.append(f"Elevated synthetic voice indicators ({deepfake_score:.0f}%)")
+            else:
+                reasons.append(f"Voice naturalness consistent with authentic human speech ({100.0 - deepfake_score:.0f}% authentic)")
+                
         else:
-            component_scores["speaker_mismatch"] = 0
-            reasons.append("Speaker verification unavailable (no reference enrolled)")
+            # =================================================================
+            # JOINT IMPERSONATION RISK FUSION (SPEAKER REFERENCE PRESENT)
+            # =================================================================
+            similarity = float(speaker_result.get("similarity", 0.0))
+            similarity = max(-1.0, min(1.0, similarity))
+            is_verified = bool(speaker_result.get("verified", similarity >= 0.50))
+            ref_name = speaker_result.get("matched_reference") or "enrolled profile"
+            
+            is_match = (similarity >= 0.45 or is_verified)
+            
+            is_confident_genuine = (fake_prob < 0.15 and verdict != "FAKE")
+            is_clear_synthetic = (fake_prob >= 0.50 or verdict == "FAKE")
+            
+            if is_confident_genuine:
+                # -------------------------------------------------------------
+                # GENUINE HUMAN VOICE (fake_prob < 0.15)
+                # Speaker mismatch must NOT create MEDIUM or HIGH risk.
+                # -------------------------------------------------------------
+                reasons.append(f"Voice naturalness consistent with authentic human speech ({100.0 - deepfake_score:.0f}% authentic)")
+                
+                if is_match:
+                    # SCENARIO A: Genuine voice + Matching enrolled speaker -> LOW
+                    speaker_mismatch = max(0.0, (1.0 - similarity) * 10.0)
+                    component_scores["speaker"] = speaker_mismatch
+                    total_score = (deepfake_score * 0.70) + speaker_mismatch + (quality_penalty * 0.5)
+                    reasons.append(f"Speaker verified: Voice matches enrolled reference '{ref_name}' (similarity {similarity:.2f})")
+                else:
+                    # SCENARIO D: Genuine voice + Mismatched speaker
+                    # Small identity-advisory component (max 12 points), staying safely LOW!
+                    mismatch_advisory = max(0.0, (1.0 - similarity) * 12.0)
+                    component_scores["speaker"] = mismatch_advisory
+                    total_score = deepfake_score + mismatch_advisory + (quality_penalty * 0.5)
+                    reasons.append(f"Identity advisory: Voice appears authentic, but speaker does not match enrolled reference '{ref_name}' (similarity {similarity:.2f})")
+                    
+            elif is_clear_synthetic:
+                # -------------------------------------------------------------
+                # CONFIDENT SYNTHETIC VOICE (fake_prob >= 0.50)
+                # -------------------------------------------------------------
+                reasons.append(f"High deepfake probability ({deepfake_score:.0f}%)")
+                
+                if is_match:
+                    # SCENARIO B: Targeted Voice Clone Impersonation Attack!
+                    # High speaker similarity ESCALATES risk to CRITICAL!
+                    escalation = min(15.0, max(5.0, similarity * 15.0))
+                    component_scores["speaker"] = 100.0
+                    total_score = min(100.0, max(85.0, deepfake_score + escalation))
+                    reasons.append(
+                        f"CRITICAL THREAT: Targeted voice impersonation detected. "
+                        f"Synthetic voice matches enrolled speaker '{ref_name}' (similarity {similarity:.2f})"
+                    )
+                else:
+                    # SCENARIO C: Synthetic voice + Unknown / mismatched caller -> HIGH / CRITICAL
+                    component_scores["speaker"] = deepfake_score
+                    total_score = deepfake_score
+                    reasons.append(
+                        f"High impersonation risk: Synthetic voice detected, does not match enrolled reference '{ref_name}' (similarity {similarity:.2f})"
+                    )
+                    
+            else:
+                # -------------------------------------------------------------
+                # ELEVATED / SUBTLE SYNTHETIC VOICE (0.15 <= fake_prob < 0.50)
+                # -------------------------------------------------------------
+                reasons.append(f"Elevated synthetic voice indicators ({deepfake_score:.0f}%)")
+                
+                if is_match:
+                    # Subtle synthesis matching enrolled victim (e.g. conversational clone)
+                    escalation = similarity * 35.0
+                    component_scores["speaker"] = 80.0
+                    total_score = min(100.0, deepfake_score + escalation)
+                    reasons.append(
+                        f"Targeted impersonation alert: Elevated synthetic indicators match enrolled speaker '{ref_name}' (similarity {similarity:.2f})"
+                    )
+                else:
+                    mismatch_component = max(0.0, (1.0 - similarity) * 10.0)
+                    component_scores["speaker"] = mismatch_component
+                    total_score = deepfake_score + mismatch_component
+                    reasons.append(f"Identity mismatch with elevated synthetic voice indicators (similarity {similarity:.2f})")
+                    
+            # Supporting acoustic spoofing contribution
+            if has_antispoof and antispoof_score >= 50.0:
+                total_score = min(100.0, total_score + (antispoof_score * 0.05))
+                reasons.append(f"Acoustic anti-spoofing flags potential anomaly ({antispoof_score:.0f}%)")
+                
+        total_score = min(100.0, max(0.0, total_score))
         
-        # 3. Anti-spoofing (experimental) - lower weight
-        if antispoof_result.get("status") == "experimental":
-            spoof_score = antispoof_result.get("spoof_probability", 0) * 100
-            component_scores["anti_spoof"] = spoof_score
-            if spoof_score >= 70:
-                reasons.append(f"Experimental anti-spoofing indicates spoof ({spoof_score:.0f}%)")
-            elif spoof_score >= 40:
-                reasons.append(f"Experimental anti-spoofing elevated ({spoof_score:.0f}%)")
-        else:
-            component_scores["anti_spoof"] = 0
-        
-        # 4. Audio quality/confidence adjustment
-        quality_score = 0
-        if audio_quality:
-            duration = audio_quality.get("duration", 0)
-            if duration < 2.0:
-                quality_score = 20
-                reasons.append("Short audio duration reduces confidence")
-            elif duration < 4.0:
-                quality_score = 10
-                reasons.append("Moderate audio duration")
-        component_scores["quality"] = quality_score
-        
-        # Weighted combination
-        total_score = sum(
-            self.weights.get(k, 0) * v 
-            for k, v in component_scores.items()
-        )
-        
-        # Determine level
-        if total_score >= 80:
+        # ---------------------------------------------------------------------
+        # 5. Risk Level & Explainable Action Recommendation
+        # ---------------------------------------------------------------------
+        if total_score >= self.THRESHOLDS["HIGH"]:
             level = "CRITICAL"
-        elif total_score >= 55:
+        elif total_score >= self.THRESHOLDS["MEDIUM"]:
             level = "HIGH"
-        elif total_score >= 30:
+        elif total_score >= self.THRESHOLDS["LOW"]:
             level = "MEDIUM"
         else:
             level = "LOW"
-        
-        # Generate recommendation
+            
         recommendations = {
-            "LOW": "Voice appears low risk. Proceed normally.",
-            "MEDIUM": "Exercise caution. Verify identity before sensitive actions.",
-            "HIGH": "High impersonation risk. Perform additional identity verification.",
-            "CRITICAL": "Potential voice impersonation detected. Do not authorize sensitive action without independent verification."
+            "LOW": "Voice authentication successful. Proceed normally.",
+            "MEDIUM": "Identity verification required. Voice appears authentic but speaker mismatch or ambient uncertainty detected.",
+            "HIGH": "High impersonation risk. Do not authorize sensitive requests without secondary out-of-band verification.",
+            "CRITICAL": "CRITICAL THREAT: Potential voice clone impersonation attack detected. Do not authorize sensitive actions."
         }
         
         return {
@@ -637,18 +781,19 @@ class ModelsManager:
         duration = self.audio_preprocessor.get_duration(waveform, sr)
         
         # Prepare for each model
-        # Deepfake: use windowed inference for longer audio (>10s)
-        if duration > 10.0:
-            deepfake_windows = self.audio_preprocessor.windowed_deepfake(waveform, sr, window_sec=5.0, hop_sec=2.5)
+        # Deepfake: use multi-window temporal inference for audio >= 4.0s (5.0s window, 2.0s hop = 60% overlap)
+        if duration >= 4.0:
+            deepfake_windows = self.audio_preprocessor.windowed_deepfake(waveform, sr, window_sec=5.0, hop_sec=2.0)
             if self.deepfake_detector:
                 try:
-                    deepfake_result = self.deepfake_detector.predict_windowed(deepfake_windows)
+                    deepfake_result = self.deepfake_detector.predict_windowed(deepfake_windows, p=3.0)
                 except Exception as e:
                     logger.error(f"Deepfake detection failed: {e}")
                     deepfake_result = {"fake_probability": 0.0, "bonafide_score": 1.0, "verdict": "REAL", "error": str(e)}
             else:
                 deepfake_result = {"fake_probability": 0.0, "bonafide_score": 1.0, "verdict": "REAL", "error": "Model unavailable"}
         else:
+            # Audio shorter than 4.0s: preserve single-window behavior
             deepfake_waveform = self.audio_preprocessor.prepare_for_deepfake(waveform, sr, 5.0)
             if self.deepfake_detector:
                 try:

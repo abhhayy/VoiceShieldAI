@@ -1,5 +1,5 @@
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, UploadFile, HTTPException, Form, Depends, Cookie, Response
+from fastapi import FastAPI, File, UploadFile, HTTPException, Form, Depends, Cookie, Header, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -8,7 +8,7 @@ import os
 import logging
 import shutil
 from pathlib import Path
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from jose import jwt, JWTError
 from passlib.context import CryptContext
 
@@ -36,22 +36,29 @@ ADMIN_PASSWORD_HASH = get_password_hash(ADMIN_PASSWORD)
 def verify_password(plain_password, hashed_password):
     return pwd_context.verify(plain_password, hashed_password)
 
-def create_access_token(data: dict, expires_delta: timedelta = None):
+def create_access_token(data: dict, expires_delta: timedelta | None = None):
     to_encode = data.copy()
     if expires_delta:
-        expire = datetime.utcnow() + expires_delta
+        expire = datetime.now(timezone.utc) + expires_delta
     else:
-        expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+        expire = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     to_encode.update({"exp": expire})
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
 
-async def get_current_user(token: str = Cookie(None)):
-    if not token:
+async def get_current_user(
+    token: str = Cookie(None),
+    access_token: str = Cookie(None),
+    authorization: str = Header(None),
+):
+    raw = access_token or token
+    if not raw and authorization and authorization.startswith("Bearer "):
+        raw = authorization.split("Bearer ", 1)[1].strip()
+    if not raw:
         return None
     try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        username: str = payload.get("sub")
+        payload = jwt.decode(raw, SECRET_KEY, algorithms=[ALGORITHM])
+        username: str | None = payload.get("sub")
         if username is None:
             return None
     except JWTError:
@@ -79,6 +86,32 @@ models_manager = ModelsManager(str(MODELS_DIR))
 supabase_scans = SupabaseScans()
 
 
+@app.get("/")
+async def root():
+    """Root endpoint providing service status, frontend URL, and documentation links."""
+    return {
+        "service": "SVARA — Secure Voice Authentication & Risk Analysis",
+        "status": "running",
+        "version": "1.0.0",
+        "frontend": "http://localhost:5500",
+        "endpoints": {
+            "health": "/health",
+            "system_status": "/system-status",
+            "docs": "/docs",
+            "analyze": "/analyze",
+            "enrolled": "/enrolled"
+        }
+    }
+
+
+def _is_audio_file(file: UploadFile) -> bool:
+    """Validate that upload is an audio file either via content-type or filename extension."""
+    if file.content_type and file.content_type.startswith("audio/"):
+        return True
+    ext = os.path.splitext(file.filename or "")[1].lower()
+    return ext in {'.wav', '.mp3', '.m4a', '.ogg', '.webm', '.flac', '.aac', '.wma', '.opus'}
+
+
 @app.post("/analyze")
 async def analyze_audio(file: UploadFile = File(...)):
     """
@@ -86,11 +119,11 @@ async def analyze_audio(file: UploadFile = File(...)):
     Accepts multipart/form-data with 'file' field.
     Returns comprehensive risk assessment.
     """
-    if not file.content_type or not file.content_type.startswith("audio/"):
-        raise HTTPException(status_code=400, detail="File must be audio")
+    if not _is_audio_file(file):
+        raise HTTPException(status_code=400, detail="File must be audio (e.g. WAV, MP3, M4A, OGG, WEBM)")
     
     # Save upload to temp file
-    suffix = os.path.splitext(file.filename)[1] or ".webm"
+    suffix = os.path.splitext(file.filename or "")[1] or ".webm"
     with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
         content = await file.read()
         tmp.write(content)
@@ -121,10 +154,10 @@ async def enroll_speaker(file: UploadFile = File(...), name: str = Form("default
     Accepts multipart/form-data with 'file' field and optional 'name'.
     Returns enrollment status.
     """
-    if not file.content_type or not file.content_type.startswith("audio/"):
-        raise HTTPException(status_code=400, detail="File must be audio")
+    if not _is_audio_file(file):
+        raise HTTPException(status_code=400, detail="File must be audio (e.g. WAV, MP3, M4A, OGG, WEBM)")
     
-    suffix = os.path.splitext(file.filename)[1] or ".webm"
+    suffix = os.path.splitext(file.filename or "")[1] or ".webm"
     with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
         content = await file.read()
         tmp.write(content)
@@ -217,17 +250,19 @@ async def admin_login(form: LoginForm, response: Response):
         raise HTTPException(status_code=401, detail="Invalid credentials")
     access_token = create_access_token(data={"sub": form.username})
     response.set_cookie(key="access_token", value=access_token, httponly=True, max_age=ACCESS_TOKEN_EXPIRE_MINUTES*60, samesite="lax")
-    return {"message": "Logged in"}
+    response.set_cookie(key="token", value=access_token, httponly=True, max_age=ACCESS_TOKEN_EXPIRE_MINUTES*60, samesite="lax")
+    return {"message": "Logged in", "token": access_token, "access_token": access_token}
 
 @app.post("/admin/logout")
 async def admin_logout(response: Response):
     response.delete_cookie(key="access_token")
+    response.delete_cookie(key="token")
     return {"message": "Logged out"}
 
 # Public recent analyses for dashboard (no auth)
 @app.get("/recent-analyses")
 async def recent_analyses(limit: int = 5):
-    limit = max(1, min(limit, 20))
+    limit = max(1, min(limit, 100))
     try:
         return {"items": supabase_scans.history(limit)}
     except SupabaseIntegrationError as exc:
@@ -244,6 +279,30 @@ async def scan_history(limit: int = 20, current_user: str = Depends(admin_requir
     except SupabaseIntegrationError as exc:
         logger.error("Unable to load Supabase scan history: %s", exc)
         raise HTTPException(status_code=503, detail="Scan history is temporarily unavailable") from exc
+
+
+@app.delete("/history")
+async def clear_scan_history(current_user: str = Depends(admin_required)):
+    """Clear all scan history from Supabase (admin only)."""
+    try:
+        count = supabase_scans.clear_history()
+        return {"message": "Scan history cleared successfully", "deleted_count": count}
+    except SupabaseIntegrationError as exc:
+        logger.error("Unable to clear scan history: %s", exc)
+        raise HTTPException(status_code=503, detail="Unable to clear scan history") from exc
+
+
+@app.delete("/history/{scan_id}")
+async def delete_single_scan(scan_id: int, current_user: str = Depends(admin_required)):
+    """Delete a single scan record by ID (admin only)."""
+    try:
+        deleted = supabase_scans.delete_scan(scan_id)
+        if not deleted:
+            raise HTTPException(status_code=404, detail=f"Scan #{scan_id} not found")
+        return {"message": f"Scan #{scan_id} deleted successfully", "id": scan_id}
+    except SupabaseIntegrationError as exc:
+        logger.error("Unable to delete scan #%s: %s", scan_id, exc)
+        raise HTTPException(status_code=503, detail=f"Unable to delete scan #{scan_id}") from exc
 
 
 @app.get("/stats")

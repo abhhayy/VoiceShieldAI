@@ -147,7 +147,10 @@ class Classifier(nn.Module):
 class DeepfakeDetector(nn.Module):
     def __init__(self, hidden_dim=320, classifier_layers=3, aasist_gat_dims=(128, 64)):
         super().__init__()
-        self.wavlm = WavLMModel.from_pretrained("microsoft/wavlm-large")
+        try:
+            self.wavlm = WavLMModel.from_pretrained("microsoft/wavlm-large", local_files_only=True)
+        except Exception:
+            self.wavlm = WavLMModel.from_pretrained("microsoft/wavlm-large")
         self.pool = AASISTPool(self.wavlm.config.hidden_size, self.wavlm.config.num_hidden_layers, aasist_gat_dims)
         self.classifier = Classifier(self.pool.output_dim, hidden_dim, classifier_layers)
 

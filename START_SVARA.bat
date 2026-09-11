@@ -36,19 +36,33 @@ REM Start backend
 echo [3/4] Starting SVARA backend...
 start "SVARA Backend" cmd /k "cd /d %PROJECT_ROOT%\backend && %VENV_PYTHON% main.py"
 
-REM Give backend time to load the AI models
-echo Waiting for backend to initialize...
-timeout /t 15 /nobreak >nul
+REM Actively wait for backend to finish loading models and start listening
+echo Waiting for backend AI models to load...
+set /a ATTEMPTS=0
+:wait_backend
+set /a ATTEMPTS+=1
+if %ATTEMPTS% gtr 30 (
+    echo [WARNING] Backend is taking longer than expected. Proceeding to launch frontend...
+    goto start_frontend
+)
+%VENV_PYTHON% -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)" >nul 2>&1
+if %errorlevel% neq 0 (
+    timeout /t 2 /nobreak >nul
+    echo ...loading models and initializing backend [%ATTEMPTS%/30]...
+    goto wait_backend
+)
+echo Backend AI engine successfully initialized!
 
+:start_frontend
 REM Start frontend
 echo [4/4] Starting SVARA frontend...
 start "SVARA Frontend" cmd /k "cd /d %PROJECT_ROOT%\frontend && %VENV_PYTHON% -m http.server 5500"
 
-timeout /t 3 /nobreak >nul
+timeout /t 2 /nobreak >nul
 
 REM Open website
 echo.
-echo Opening SVARA...
+echo Opening SVARA in browser...
 start "" "http://localhost:5500"
 
 echo.

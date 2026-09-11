@@ -1,0 +1,13 @@
+{
+  "include": [
+    "backend",
+    "models"
+  ],
+  "extraPaths": [
+    "models",
+    "models/aasist",
+    "backend"
+  ],
+  "venvPath": ".",
+  "venv": "venv"
+}

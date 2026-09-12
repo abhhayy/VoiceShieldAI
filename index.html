@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SVARA - Voice Security</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="shield">♢</div>
+    <div>
+      <h1>SVARA</h1>
+      <span>Secure Voice Authentication & Risk Analysis</span>
+    </div>
+  </div>
+
+  <div class="top-actions">
+    <span class="online">● System Online</span>
+    <button class="admin-btn">♙ Admin⌄</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <aside class="sidebar">
+
+    <nav>
+      <button class="nav-item active" onclick="showSection('analyze', this)">
+        <span>◉</span> Analyze Voice
+      </button>
+
+      <button class="nav-item" onclick="showSection('dashboard', this)">
+        <span>⌂</span> Dashboard
+      </button>
+
+      <button class="nav-item" onclick="showSection('speaker', this)">
+        <span>♧</span> Speaker Management
+      </button>
+
+      <button class="nav-item" onclick="showSection('admin', this)">
+        <span>♢</span> Admin <b>›</b>
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <strong>♢ SVARA</strong>
+      <small>Advanced voice security<br>for a safer tomorrow.</small>
+    </div>
+
+  </aside>
+
+
+  <main class="main">
+
+    <!-- ANALYZE -->
+    <section id="analyze" class="section">
+
+      <div class="page-heading">
+        <h2>Analyze Voice</h2>
+        <p>Upload an audio file or record to detect AI manipulation, verify the speaker and assess risk.</p>
+      </div>
+
+      <div class="workspace">
+
+        <div class="left-column">
+
+          <div class="card upload-card">
+
+            <div class="drop-zone" onclick="document.getElementById('fileInput').click()">
+              <div class="upload-icon">☁</div>
+              <h3>Drag & drop an audio file here</h3>
+              <p>or click to browse</p>
+              <small>(MP3, WAV, M4A - Max 10MB)</small>
+            </div>
+
+            <input type="file" id="fileInput" hidden accept=".mp3,.wav,.m4a,audio/*">
+
+            <div class="file-box">
+              <span>▣</span>
+              <span id="fileName">No file chosen</span>
+              <button onclick="document.getElementById('fileInput').click()">Browse</button>
+            </div>
+
+            <div class="audio-player">
+              <button class="play-btn">▶</button>
+              <span>0:00 / 0:00</span>
+              <div class="progress"></div>
+              <span>🔊</span>
+              <span>⋮</span>
+            </div>
+
+            <button class="analyze-btn" onclick="analyzeAudio()">
+              ◉ &nbsp; Analyze Audio
+            </button>
+
+            <div class="record-box">
+              <p>♩ &nbsp; Or record audio directly</p>
+              <button class="record-btn" onclick="startRecording()">
+                🎙 &nbsp; Start Recording
+              </button>
+            </div>
+
+          </div>
+
+
+          <div class="card enrolled">
+
+            <h3>Enrolled Speakers</h3>
+
+            <div class="enroll-row">
+              <input type="text" id="speakerName" placeholder="Enter speaker name">
+              <button onclick="enrollReference()">Enroll</button>
+            </div>
+
+            <div class="empty-speakers">
+              <span>♧</span>
+              <div>
+                <strong>No enrolled voices</strong>
+                <p>Add a reference voice to enable speaker verification.</p>
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+
+
+        <div class="right-column">
+
+          <div class="card results">
+
+            <h3>Analysis Results</h3>
+
+            <div class="risk-box">
+              <div class="circle">
+                <strong>—</strong>
+                <small>%</small>
+              </div>
+
+              <div class="risk-info">
+                <strong>Overall Risk Score</strong>
+                <p>Run an analysis to see the overall risk</p>
+                <div class="risk-line"></div>
+              </div>
+
+              <span class="pending">PENDING</span>
+            </div>
+
+
+            <div class="stats">
+              <div>
+                <span>Total Tests</span>
+                <strong>0</strong>
+              </div>
+
+              <div>
+                <span>AI Detected</span>
+                <strong>0</strong>
+              </div>
+
+              <div>
+                <span>Authentic</span>
+                <strong>0</strong>
+              </div>
+            </div>
+
+
+            <h3 class="individual-title">Individual Test Results</h3>
+
+            <div class="test">
+              <span class="test-icon">▣</span>
+              <div>
+                <strong>AI Clone Detection</strong>
+                <p>Detects synthetic voice artifacts from cloning models.</p>
+              </div>
+              <span class="pending">Pending</span>
+              <b>—</b>
+            </div>
+
+            <div class="test">
+              <span class="test-icon">♙</span>
+              <div>
+                <strong>Speaker Verification</strong>
+                <p>Compares embedding against enrolled speaker profile.</p>
+              </div>
+              <span class="pending">Pending</span>
+              <b>—</b>
+            </div>
+
+            <div class="test">
+              <span class="test-icon">▷</span>
+              <div>
+                <strong>Replay / Spoof Detection</strong>
+                <p>Experimental anti-spoofing indicator.</p>
+              </div>
+              <span class="pending">Pending</span>
+              <b>—</b>
+            </div>
+
+            <div class="test">
+              <span class="test-icon">⌁</span>
+              <div>
+                <strong>Voice Authenticity</strong>
+                <p>Overall naturalness and consistency scoring.</p>
+              </div>
+              <span class="pending">Pending</span>
+              <b>—</b>
+            </div>
+
+          </div>
+
+
+          <div class="card recent">
+
+            <div class="recent-header">
+              <h3>Recent Analyses</h3>
+              <a>View All</a>
+            </div>
+
+            <div class="table-head">
+              <span>Timestamp</span>
+              <span>File Name</span>
+              <span>Verdict</span>
+              <span>Risk Score</span>
+              <span>Action</span>
+            </div>
+
+            <div class="no-results">
+              <span>▧</span>
+              <strong>No recent analyses</strong>
+              <p>Upload and analyze a voice sample to see results.</p>
+            </div>
+
+          </div>
+
+        </div>
+
+      </div>
+
+    </section>
+
+
+    <!-- DASHBOARD -->
+    <section id="dashboard" class="section hidden">
+      <div class="page-heading">
+        <h2>Dashboard</h2>
+        <p>Monitor voice authentication and risk analysis activity.</p>
+      </div>
+
+      <div class="dashboard-grid">
+        <div class="card dashboard-card">
+          <span>Total Analyses</span>
+          <strong>0</strong>
+        </div>
+
+        <div class="card dashboard-card">
+          <span>AI Detected</span>
+          <strong>0</strong>
+        </div>
+
+        <div class="card dashboard-card">
+          <span>Authentic Voices</span>
+          <strong>0</strong>
+        </div>
+
+        <div class="card dashboard-card">
+          <span>Enrolled Speakers</span>
+          <strong>0</strong>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- SPEAKER -->
+    <section id="speaker" class="section hidden">
+      <div class="page-heading">
+        <h2>Speaker Management</h2>
+        <p>Manage enrolled speaker voice references.</p>
+      </div>
+
+      <div class="card speaker-page">
+        <h3>Speaker Reference</h3>
+        <input type="text" placeholder="Speaker name">
+        <button>Enroll Speaker</button>
+      </div>
+    </section>
+
+
+    <!-- ADMIN -->
+    <section id="admin" class="section hidden">
+      <div class="page-heading">
+        <h2>Admin Portal</h2>
+        <p>Manage security and system settings.</p>
+      </div>
+
+      <div class="card admin-page">
+        <h3>Admin Security Portal</h3>
+        <p>System administration and monitoring.</p>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+
+<!-- CALL BUTTON -->
+<button class="call-button" onclick="openCall()" title="Demo Call">
+  <svg viewBox="0 0 24 24">
+    <path d="M6.6 10.8c1.4 2.8 3.7 5.2 6.6 6.6l2.2-2.2c.3-.3.7-.4 1.1-.2 1.2.4 2.4.6 3.7.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C11.3 21 3 12.7 3 2.8c0-.6.4-1 1-1h3.4c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.7.1.4 0 .8-.2 1.1z"/>
+  </svg>
+</button>
+
+
+<!-- CALL MODAL -->
+<div id="callModal" class="call-modal hidden">
+  <div class="call-box">
+    <div class="call-avatar">♙</div>
+    <h2>SVARA Demo Call</h2>
+    <p id="callStatus">Ready to start</p>
+    <div id="callTimer">00:00</div>
+
+    <div class="call-actions">
+      <button class="start-call" onclick="startCall()">📞 Start Call</button>
+      <button class="end-call" onclick="endCall()">✕ End Call</button>
+    </div>
+  </div>
+</div>
+
+<script src="script.js"></script>
+
+</body>
+</html>
